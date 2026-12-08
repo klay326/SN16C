@@ -279,3 +279,98 @@ struct CalculatorSciProgramTests {
         #expect(!c.running)
     }
 }
+
+/// 15C extras: complex numbers, matrices, SOLVE and integration.
+struct CalculatorSci15Tests {
+    private func id(_ a: SciAction) -> String { CalculatorSciModel.id(for: a)! }
+    private func close(_ a: Double, _ b: Double, _ tol: Double = 1e-8) -> Bool { abs(a - b) <= tol * max(1, abs(b)) }
+
+    private func press(_ words: String, on c: inout CalculatorSci) {
+        let names: [String: SciAction] = [
+            "ENTER": .enter, "CHS": .chs, "+": .add, "-": .sub, "*": .mul, "/": .div, "sqrt": .sqrt,
+            "swap": .swap, "sto": .sto, "rcl": .rcl,
+            "CMPLX": .eex, "REIM": .swap, "TOC": .enter,
+            "MATRIX": .chs, "DIM": .sin, "RESULT": .cos, "recip": .recip,
+            "A": .sqrt, "B": .exp, "C": .tenX,
+        ]
+        let shifted: Set<String> = ["CMPLX", "REIM", "TOC", "MATRIX", "DIM", "RESULT"]
+        for w in words.split(separator: " ") {
+            let s = String(w)
+            switch s {
+            case "PR": c.pressKey(id: id(.shiftF)); c.pressKey(id: "2-0")
+            case "RS": c.pressKey(id: "2-0")
+            case "RTN": c.pressKey(id: id(.shiftG)); c.pressKey(id: "2-1")
+            case "sq": c.pressKey(id: id(.shiftG)); c.pressKey(id: id(.sqrt))
+            case "abs": c.pressKey(id: id(.shiftG)); c.pressKey(id: id(.chs))
+            case "SOLVE": c.pressKey(id: id(.shiftF)); c.pressKey(id: id(.div))
+            case "INTEG": c.pressKey(id: id(.shiftF)); c.pressKey(id: id(.mul))
+            default:
+                if let a = names[s] {
+                    if shifted.contains(s) { c.pressKey(id: id(.shiftF)) }
+                    c.pressKey(id: id(a))
+                } else {
+                    for ch in s { c.pressKey(id: id(ch == "." ? .dot : .digit(Int(String(ch))!))) }
+                }
+            }
+        }
+    }
+
+    @Test func complexMultiply() {
+        var c = CalculatorSci(variant: .c15)
+        // (3+4i)(1-2i) = 11 - 2i
+        press("CMPLX 3 ENTER 4 TOC", on: &c)           // Re in Y, Im in X -> 3+4i
+        press("1 ENTER 2 CHS TOC *", on: &c)
+        #expect(close(c.x, 11))
+        #expect(close(c.sx.im, -2))
+    }
+
+    @Test func complexAbsAndSqrt() {
+        var c = CalculatorSci(variant: .c15)
+        press("CMPLX 3 ENTER 4 TOC abs", on: &c)
+        #expect(close(c.x, 5))
+        var d = CalculatorSci(variant: .c15)
+        press("CMPLX 4 CHS ENTER 0 TOC sqrt", on: &d)
+        #expect(close(d.x, 0, 1e-9))
+        #expect(close(d.sx.im, 2))
+    }
+
+    @Test func matrixDeterminantAndInverse() {
+        var c = CalculatorSci(variant: .c15)
+        press("2 ENTER 2 DIM A", on: &c)
+        press("1 sto A 2 sto A 3 sto A 4 sto A", on: &c)
+        #expect(c.matrices[0].data == [1, 2, 3, 4])
+        press("MATRIX 1 rcl CHS A", on: &c)
+        #expect(c.sx.matrix == 0)
+        // determinant of [[1,2],[3,4]] is -2
+        press("MATRIX 9", on: &c)
+        #expect(close(c.x, -2))
+        // inverse is [[-2,1],[1.5,-0.5]], put in the RESULT matrix
+        var d = CalculatorSci(variant: .c15)
+        press("2 ENTER 2 DIM A 1 sto A 2 sto A 3 sto A 4 sto A RESULT B MATRIX 1 rcl CHS A recip", on: &d)
+        let inv = d.matrices[1].data
+        let want = [-2, 1, 1.5, -0.5]
+        #expect(inv.count == 4 && zip(inv, want).allSatisfy { close($0, $1) })
+    }
+
+    @Test func solveRoot() {
+        var c = CalculatorSci(variant: .c15)
+        press("PR sq 2 - RTN PR", on: &c)          // f(x) = x² − 2
+        press("1 ENTER 2 SOLVE 0 0", on: &c)
+        #expect(c.error == nil)
+        #expect(close(c.x, 2.0.squareRoot(), 1e-9))
+    }
+
+    @Test func integrateParabola() {
+        var c = CalculatorSci(variant: .c15)
+        press("PR sq RTN PR", on: &c)              // f(x) = x²
+        press("0 ENTER 3 INTEG 0 0", on: &c)
+        #expect(c.error == nil)
+        #expect(close(c.x, 9, 1e-9))
+    }
+
+    @Test func tenAndElevenLackExtras() {
+        var c = CalculatorSci(variant: .c11)
+        press("CMPLX", on: &c)
+        #expect(!c.complexMode)
+    }
+}

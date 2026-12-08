@@ -80,6 +80,7 @@ extension CalculatorSci {
             return true
         case (.none, Self.gto), (.none, Self.gsb):
             gotoDigits = ""
+            lineAction = 0
             gotoIsCall = id == Self.gsb
             return true
         case (.g, Self.gsb):  // RTN in run mode: back to line 0
@@ -120,6 +121,9 @@ extension CalculatorSci {
                 gotoDigits = nil
                 let n = Int(text) ?? 0
                 guard n <= program.count else { fail(4); return false }
+                let purpose = lineAction
+                lineAction = 0
+                if purpose >= 2 { return solveOrIntegrate(purpose, line: n) }
                 if gotoIsCall { returns.append(pc) }
                 pc = n
             }
@@ -256,5 +260,110 @@ extension CalculatorSci {
         if let d = digit(id) { return String(format: "%02d", d) }
         guard let spec = LayoutSci.keys.first(where: { $0.id == id }) else { return "--" }
         return "\(spec.row + 1)\(spec.col == 9 ? 0 : spec.col + 1)"
+    }
+}
+
+// MARK: - SOLVE and integration
+
+extension CalculatorSci {
+    /// Runs the subroutine that starts after line `line` with `value` in X, and returns X when it
+    /// reaches RTN. The stack, program pointer and run state are restored afterwards.
+    mutating func evalLine(_ line: Int, at value: Double) -> Double? {
+        let saved = (x, y, z, t, sx, sy, sz, st, sLast, lastXValue, pc, running, returns, liftEnabled, entry, prefix)
+        running = true
+        returns = []
+        pc = line
+        entry = nil
+        prefix = .none
+        x = value
+        sx = Slot()
+        liftEnabled = true
+        var steps = 0
+        while running, error == nil, steps < 20_000 {
+            executeNext()
+            steps += 1
+        }
+        let finished = !running && error == nil
+        let result = x
+        (x, y, z, t, sx, sy, sz, st, sLast, lastXValue, pc, running, returns, liftEnabled, entry, prefix) = saved
+        running = false
+        error = nil
+        return finished ? result : nil
+    }
+
+    fileprivate mutating func solveOrIntegrate(_ purpose: Int, line: Int) -> Bool {
+        guard line <= program.count else { fail(4); return false }
+        return purpose == 2 ? solveRoot(line: line) : integrate(line: line)
+    }
+
+    /// f SOLVE: two guesses in Y and X; finds a root of the subroutine. X gets the root,
+    /// Y the previous estimate and Z the function's value there.
+    private mutating func solveRoot(line: Int) -> Bool {
+        var a = y, b = x
+        guard var fa = evalLine(line, at: a), var fb = evalLine(line, at: b) else { fail(8); return false }
+        if a == b { b = a + (a == 0 ? 1 : abs(a) * 0.01); guard let v = evalLine(line, at: b) else { fail(8); return false }; fb = v }
+        var tries = 0
+        while fa != 0, fb != 0, fa.sign == fb.sign, tries < 80 {
+            // No sign change yet: take secant steps, widening if the function is flat.
+            var next = fb == fa ? b + (b - a) * 2 + 1 : b - fb * (b - a) / (fb - fa)
+            if !next.isFinite || abs(next) > 1e99 { fail(8); return false }
+            if tries > 20 { next = b + (b - a) * 2 }
+            guard let fn = evalLine(line, at: next) else { fail(8); return false }
+            a = b; fa = fb; b = next; fb = fn
+            tries += 1
+        }
+        if fa.sign == fb.sign, fa != 0, fb != 0 { fail(8); return false }
+        var lo = a, hi = b, flo = fa
+        var root = fa == 0 ? a : (fb == 0 ? b : (a + b) / 2)
+        var previous = fa == 0 ? b : a
+        if fa != 0, fb != 0 {
+            for _ in 0..<120 {
+                let mid = (lo + hi) / 2
+                guard let fm = evalLine(line, at: mid) else { fail(8); return false }
+                root = mid
+                if fm == 0 || lo == mid || hi == mid { break }
+                previous = flo.sign == fm.sign ? lo : hi
+                if flo.sign == fm.sign { lo = mid; flo = fm } else { hi = mid }
+            }
+            root = Num12.round10(root)
+        }
+        let atRoot = evalLine(line, at: root) ?? 0
+        y = Num12.round10(previous)
+        z = Num12.round10(atRoot)
+        sy = Slot(); sz = Slot()
+        return setX(root)
+    }
+
+    /// f ∫xy: integrates the subroutine from the limit in Y to the limit in X (Romberg).
+    /// X gets the integral and Y an estimate of its uncertainty.
+    private mutating func integrate(line: Int) -> Bool {
+        let a = y, b = x
+        guard var fa = evalLine(line, at: a), let fb = evalLine(line, at: b) else { fail(8); return false }
+        var table: [[Double]] = [[(b - a) / 2 * (fa + fb)]]
+        fa = 0
+        var intervals = 1
+        var error = Double.infinity
+        for k in 1...12 {
+            intervals *= 2
+            let h = (b - a) / Double(intervals)
+            var sum = 0.0
+            for j in stride(from: 1, to: intervals, by: 2) {
+                guard let v = evalLine(line, at: a + Double(j) * h) else { fail(8); return false }
+                sum += v
+            }
+            var row = [table[k - 1][0] / 2 + h * sum]
+            var factor = 4.0
+            for m in 1...k {
+                row.append((factor * row[m - 1] - table[k - 1][m - 1]) / (factor - 1))
+                factor *= 4
+            }
+            table.append(row)
+            error = abs(row[k] - table[k - 1][k - 1])
+            if k >= 3, error <= 1e-10 * max(abs(row[k]), 1e-10) { break }
+        }
+        let value = table.last?.last ?? 0
+        y = Num12.round10(error)
+        sy = Slot()
+        return setX(value)
     }
 }

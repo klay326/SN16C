@@ -1,28 +1,28 @@
-# HANDOFF — Voyager family phase 2 (worktree SN16C-12c, branch hp12c)
+# HANDOFF — HP-41 family (41C/41CV/41CX), branch hp12c, worktree SN16C-12c
 
 ## Goal
-Add HP-10C, 11C and 15C (scientific RPN) beside the 16C and 12C, and a first-launch chooser; phase 1 (12C) is done and must keep passing.
+Add 41C, 41CV and 41CX as new calculators (alpha 12-char LCD, 35 keys, RPN+LASTX, keystroke programming) beside the 16C/12C/10C/11C/15C, reachable from `CalculatorKind`.
 
 ## Rules
-- Do NOT edit Calculator.swift, Calculator+Program.swift, DecimalFloat.swift, or the 12C engine files.
-- No project.pbxproj edits; no commit/push. From-scratch, no HP ROM code.
-- No programming, complex, matrices, SOLVE or integrate in this phase (keys beep).
-- There is no HP-14C in the Voyager line; skip it.
+- Do NOT edit Calculator.swift, Calculator+Program.swift, DecimalFloat.swift, or 12C/Sci engines. No pbxproj edits. No push. No HP ROM code (from scratch).
+- New code lives in `SN16C/HP41/`, tests in `SN16CTests/Calculator41Tests.swift`.
+- Numbers are Double rounded to 10 significant digits (not true BCD). Layout legends are from memory, NOT checked against a handbook.
+- Prior phases (16C, 12C, 10C/11C/15C, 124 tests) are done and must keep passing.
 
-## Steps (tick, add one line under each)
-1. [x] `SN16C/HP12C/VoyagerFace.swift`: generic `VoyagerFace` view + `FaceKey` (id String, label, f, g, row, col, role); move case/LCD/key drawing out of View12C.swift; `Calculator12CView` becomes a thin wrapper. Check: build; 12C tests pass.
-2. [x] `SN16C/Sci/EngineSci.swift`: `enum SciAction`, `struct CalculatorSci: Codable, Equatable` (`variant`, `perform(_:)`, `lcd`, `displayText`): stack/LSTx, FIX/SCI/ENG, DEG/RAD/GRAD, trig+HYP, logs, powers, %, Δ%, n!, Cy,x/Py,x, R↔P, H↔HMS, stats, registers 0–19. Check: `SN16CTests/CalculatorSciTests.swift`.
-3. [x] `SN16C/Sci/LayoutSci.swift` + `ModelSci.swift` + `ViewSci.swift`: key tables for 10C/11C/15C, `CalculatorSciModel`, `CalculatorSciView`. Check: build.
-4. [x] `SN16C/CalculatorKind.swift`: add hp10c/hp11c/hp15c; `CalculatorChooserView` shown while the stored kind is empty; picker lists all five. Check: build; `defaults delete` shows chooser.
-5. [x] Full test run; report implemented / verified / missing.
+## Steps (tick; add one line under each)
+1. [ ] `HP41/Engine41.swift`: `struct Calculator41: Codable, Equatable` (`model: Model41`, stack x/y/z/t/lastX, regs, flags[56], alpha, fmt/digits/angle), `mutating func execute(_ name: String, _ arg: Operand?) throws`, `static func format(...)`. Check: Calculator41Tests math/stack/format.
+2. [ ] `HP41/Program41.swift`: `Instr41`, `Operand`, program lines, labels, GTO/XEQ/RTN/END, tests (X?Y, ISG/DSE, FS?), `step()`, `pressKey(id:)` with arg prompts (IND, ST). Check: program tests (sum loop, factorial, subroutine).
+3. [ ] `HP41/Layout41.swift`: 35-key table (plain, shifted, alpha letter). Check: 35 unique ids; each name executes or is a prompt.
+4. [ ] `HP41/LCD41.swift`: `Lcd41` cells (12 chars, glued . , :, annunciators) + `AlphaLCDView` (14-segment drawing). Check: build; cell tests.
+5. [ ] `HP41/Model41.swift` + `View41.swift`: `Calculator41Model` (persist, run loop), `Calculator41View` (case, LCD, keys, USER/PRGM/ALPHA switch). Check: build, launch.
+6. [ ] `CalculatorKind.swift` + `SN16CApp.swift`: add hp41c/hp41cv/hp41cx, `RootCalculatorView` case. Check: build; chooser lists 8.
+7. [ ] `HP41/Module41.swift`: `protocol Module41` (name, functions by name) + registry; `MathModule41` (SINH, COSH, TANH, ASINH, ACOSH, ATANH). Check: module tests.
+8. [ ] Full test run; run the app; write report (implemented / verified / missing).
+9. [ ] Later (not this session): Stat, Time (41CX built-in clock), Financial, Extended Functions, X-Memory, printer, HP-IL, card reader, SOLVE/INTEG pacs.
 
 ## Test command
 cd /Users/kladams/projects/SN16C-12c && xcodebuild -project SN16C.xcodeproj -scheme SN16C -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" test 2>&1 | tail -30
 Done = `** TEST SUCCEEDED **`.
 
 ## Status log
-Phase 1 (12C, 89 tests) finished earlier.
-
-Phase 2 done: VoyagerFace, EngineSci (+16 tests), LayoutSci/ModelSci/ViewSci, 5-way picker + first-launch chooser. 105 tests pass. Missing: programming, 15C complex/matrix/SOLVE/integrate, dates/bonds on 12C.
-
-Phase 3 done: 12C dates/bonds/INT + 99-line programming; 10C/11C/15C programming (GTO/GSB/RTN/TEST). 124 tests pass. Still missing: 15C complex, matrices, SOLVE, integrate; HP-41 family (separate effort).
+(none yet)

@@ -15,6 +15,11 @@ enum SciVariant: String, Codable, CaseIterable {
 
     /// Functions the model's keyboard doesn't have.
     func lacks(_ action: SciAction) -> Bool {
+        switch action {
+        case .complexToggle, .reIm, .toComplex, .matrixKey, .dim, .resultSel, .solve, .integrate:
+            return self != .c15
+        default: break
+        }
         guard self == .c10 else { return false }
         switch action {
         case .hyp, .ahyp, .perm, .comb, .toRect, .toPolar, .regression: return true
@@ -32,7 +37,7 @@ enum SciVariant: String, Codable, CaseIterable {
 }
 
 /// Everything a key on the scientific Voyagers can do, named by function.
-enum SciAction: Equatable {
+enum SciAction: Hashable {
     case none
     case digit(Int), dot, eex, chs, enter, clx, swap, rollDown, rollUp
     case add, sub, mul, div
@@ -45,12 +50,26 @@ enum SciAction: Equatable {
     case toRect, toPolar, toHMS, fromHMS, toRad, toDeg
     case sigmaPlus, sigmaMinus, mean, stdev, regression
     case clearSigma, clearReg, lastX
+    case complexToggle, reIm, toComplex, matrixKey, dim, resultSel, solve, integrate
 }
 
 /// One program line: a key id with the shift active when it was recorded.
 struct SciStep: Codable, Equatable {
     var prefix: CalculatorSci.Prefix
     var id: String
+}
+
+/// What a stack level holds besides its real part: an imaginary part, or a matrix descriptor.
+struct Slot: Codable, Equatable {
+    var im = 0.0
+    var matrix: Int?
+}
+
+/// A 15C matrix, stored row by row.
+struct Matrix: Codable, Equatable {
+    var rows = 0
+    var cols = 0
+    var data: [Double] = []
 }
 
 /// Scientific RPN engine for the HP-10C, 11C and 15C: four-level stack with LSTx,
@@ -65,6 +84,8 @@ struct CalculatorSci: Codable, Equatable {
         case store(op: String?, dot: Bool)
         case recall(op: String?, dot: Bool)
         case mode(DisplayMode)
+        /// Waiting for a matrix letter (dim, result, sto, rcl) or a MATRIX command digit (cmd).
+        case matrix(String)
     }
 
     var variant: SciVariant
@@ -95,6 +116,15 @@ struct CalculatorSci: Codable, Equatable {
     var gotoIsCall = false
     var testDigits: String?
     var returns: [Int] = []
+
+    // 15C extras: per-level imaginary part or matrix descriptor, matrices A–E.
+    var sx = Slot(), sy = Slot(), sz = Slot(), st = Slot(), sLast = Slot()
+    var complexMode = false
+    var matrices = [Matrix](repeating: Matrix(), count: 5)
+    var pointers = [Int](repeating: 0, count: 5)
+    var resultMatrix: Int?
+    /// What the line number being keyed is for: 0 GTO, 1 GSB, 2 SOLVE, 3 integrate.
+    var lineAction = 0
 
     init(variant: SciVariant) {
         self.variant = variant
@@ -156,13 +186,15 @@ struct CalculatorSci: Codable, Equatable {
         entry = nil
     }
 
-    private mutating func pushForNewValue() {
-        if liftEnabled { t = z; z = y; y = x }
+    mutating func pushForNewValue() {
+        if liftEnabled { t = z; z = y; y = x; st = sz; sz = sy; sy = sx }
+        sx = Slot()
     }
 
-    private mutating func setX(_ value: Double) -> Bool {
+    mutating func setX(_ value: Double) -> Bool {
         guard !Num12.overflows(value) else { fail(0); return false }
         x = Num12.round10(value)
+        sx = Slot()
         liftEnabled = true
         return true
     }
@@ -180,9 +212,11 @@ struct CalculatorSci: Codable, Equatable {
         endEntry()
         guard let r = f(y, x), !Num12.overflows(r) else { fail(0); return false }
         lastXValue = x
+        sLast = Slot()
         x = Num12.round10(r)
         y = z
         z = t
+        sx = Slot(); sy = sz; sz = st
         liftEnabled = true
         return true
     }
@@ -191,8 +225,10 @@ struct CalculatorSci: Codable, Equatable {
     private mutating func pair(x newX: Double, y newY: Double) -> Bool {
         guard !Num12.overflows(newX), !Num12.overflows(newY) else { fail(0); return false }
         lastXValue = x
+        sLast = Slot()
         x = Num12.round10(newX)
         y = Num12.round10(newY)
+        sx = Slot(); sy = Slot()
         liftEnabled = true
         return true
     }
@@ -200,6 +236,7 @@ struct CalculatorSci: Codable, Equatable {
     // MARK: - Actions
 
     private mutating func run(_ action: SciAction) -> Bool {
+        if let handled = extendedAction(action) { return handled }
         switch action {
         case .digit(let d): keyDigit(d)
         case .dot: keyPoint()
@@ -214,29 +251,37 @@ struct CalculatorSci: Codable, Equatable {
         case .enter:
             endEntry()
             t = z; z = y; y = x
+            st = sz; sz = sy; sy = sx
             liftEnabled = false
         case .clx:
             x = 0
+            sx = Slot()
             entry = nil
             liftEnabled = false
         case .swap:
             endEntry()
             swap(&x, &y)
+            swap(&sx, &sy)
             liftEnabled = true
         case .rollDown:
             endEntry()
             let bottom = x
             x = y; y = z; z = t; t = bottom
+            let slotBottom = sx
+            sx = sy; sy = sz; sz = st; st = slotBottom
             liftEnabled = true
         case .rollUp:
             endEntry()
             let top = t
             t = z; z = y; y = x; x = top
+            let slotTop = st
+            st = sz; sz = sy; sy = sx; sx = slotTop
             liftEnabled = true
         case .lastX:
             endEntry()
             pushForNewValue()
             x = lastXValue
+            sx = sLast
             liftEnabled = true
         case .add: return binary { $0 + $1 }
         case .sub: return binary { $0 - $1 }
@@ -309,6 +354,7 @@ struct CalculatorSci: Codable, Equatable {
         case .clearSigma:
             sums = [Double](repeating: 0, count: 6)
             x = 0; y = 0; z = 0; t = 0
+            sx = Slot(); sy = Slot(); sz = Slot(); st = Slot()
             liftEnabled = false
         case .clearReg:
             registers = [Double](repeating: 0, count: 20)
@@ -322,6 +368,7 @@ struct CalculatorSci: Codable, Equatable {
 
     private mutating func beginEntry(_ e: Calculator12C.Entry) {
         pushForNewValue()
+        sx = Slot()
         liftEnabled = true
         entry = e
     }
@@ -359,6 +406,8 @@ struct CalculatorSci: Codable, Equatable {
     // MARK: STO, RCL and display mode
 
     private mutating func performPending(_ p: Pending, _ action: SciAction) -> Bool {
+        if case .matrix(let kind) = p { return performMatrixPending(kind, action) }
+        if let handled = matrixElementPending(p, action) { return handled }
         switch (p, action) {
         case (.mode(let m), .digit(let d)):
             pending = nil
@@ -583,6 +632,7 @@ struct CalculatorSci: Codable, Equatable {
         guard sums[0] > 0 else { fail(2); return false }
         endEntry()
         t = y; z = x
+        st = sy; sz = sx
         return pair(x: sums[1] / sums[0], y: sums[3] / sums[0])
     }
 
@@ -590,11 +640,12 @@ struct CalculatorSci: Codable, Equatable {
         let c = sums[0]
         guard c >= 2 else { fail(2); return false }
         endEntry()
-        let sx = ((c * sums[2] - sums[1] * sums[1]) / (c * (c - 1))).squareRoot()
-        let sy = ((c * sums[4] - sums[3] * sums[3]) / (c * (c - 1))).squareRoot()
-        guard sx.isFinite, sy.isFinite else { fail(2); return false }
+        let sdx = ((c * sums[2] - sums[1] * sums[1]) / (c * (c - 1))).squareRoot()
+        let sdy = ((c * sums[4] - sums[3] * sums[3]) / (c * (c - 1))).squareRoot()
+        guard sdx.isFinite, sdy.isFinite else { fail(2); return false }
         t = y; z = x
-        return pair(x: sx, y: sy)
+        st = sy; sz = sx
+        return pair(x: sdx, y: sdy)
     }
 
     private mutating func regress() -> Bool {
@@ -608,6 +659,7 @@ struct CalculatorSci: Codable, Equatable {
         let intercept = (sums[3] - slope * sums[1]) / c
         let r = syy == 0 ? 0 : sxy / (sxx * syy).squareRoot()
         t = y; z = x
+        st = sy; sz = sx
         return pair(x: intercept + slope * x, y: r)
     }
 }
@@ -627,11 +679,12 @@ extension CalculatorSci {
         }
         if programMode { return programLine(base: lcd) }
         if let error {
-            for (k, c) in Array("Error ").enumerated() { lcd.cells[2 + k].char = c }
-            lcd.cells[8].char = Character(String(error))
+            for (k, c) in Array("Error \(error)").enumerated() where 2 + k < 11 { lcd.cells[2 + k].char = c }
             return lcd
         }
+        lcd.carry = complexMode
         if let entry { return Self.layout(entry: entry, base: lcd) }
+        if let m = sx.matrix { return matrixDescriptorLCD(m, base: lcd) }
         return Self.layout(number: x, mode: mode, digits: digits, base: lcd)
     }
 

@@ -269,7 +269,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SN16C/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "SN-16C";
+				INFOPLIST_KEY_CFBundleDisplayName = "SN Voyager";
+				INFOPLIST_KEY_CFBundleName = "SN Voyager";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 GigaRip LLC. Licensed under MIT or Apache-2.0.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -296,7 +297,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SN16C/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "SN-16C";
+				INFOPLIST_KEY_CFBundleDisplayName = "SN Voyager";
+				INFOPLIST_KEY_CFBundleName = "SN Voyager";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 GigaRip LLC. Licensed under MIT or Apache-2.0.";
 				LD_RUNPATH_SEARCH_PATHS = (
