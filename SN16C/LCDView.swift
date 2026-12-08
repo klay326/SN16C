@@ -16,6 +16,10 @@ import SwiftUI
 /// engineering drawing (Kinpo BF12A), and scaled to the view at draw time.
 struct LCDView: View {
     let lcd: LCD
+    /// HP-12C only: lights the BEGIN annunciator.
+    var begin = false
+    /// HP-12C only: lights the D.MY annunciator.
+    var dayFirst = false
 
     private enum Metric {
         /// Visible glass.
@@ -69,7 +73,7 @@ struct LCDView: View {
     private var annunciators: [(label: String, on: Bool, x: CGFloat)] {
         [
             ("f", lcd.f, 11.5), ("g", lcd.g, 15.2), ("G", lcd.outOfRange, 29.1),
-            ("C", lcd.carry, 43.8), ("PRGM", lcd.prgm, 46.2),
+            ("BEGIN", begin, 20.6), ("D.MY", dayFirst, 33.5), ("C", lcd.carry, 43.8), ("PRGM", lcd.prgm, 46.2),
         ]
     }
 

@@ -69,15 +69,17 @@ struct CalculatorView: View {
         }
         // With no title bar, the window controls live in a right-click menu on the case.
         .contextMenu {
-            Button("About SN-16C") {
+            Button("About SN Voyager") {
                 NSApp.activate()
                 NSApp.orderFrontStandardAboutPanel(nil)
             }
-            Button("Hide SN-16C") { NSApp.hide(nil) }
+            Button("Hide SN Voyager") { NSApp.hide(nil) }
+            Divider()
+            CalculatorKindPicker()
             Divider()
             Toggle("Key Click", isOn: $keyClick)
             Divider()
-            Button("Quit SN-16C") { NSApp.terminate(nil) }
+            Button("Quit SN Voyager") { NSApp.terminate(nil) }
         }
         // The case itself is the drag handle. Keys still take their own clicks.
         .gesture(WindowDragGesture())
@@ -356,7 +358,9 @@ struct BrushedMetal: View {
 }
 
 /// Corner badge: an "sn" roundel on a silver panel above the model number.
-private struct Badge: View {
+struct Badge: View {
+    var model = "16C"
+
     private static let panel = LinearGradient(
         colors: [Color(white: 0.60), Color(white: 0.90), Color(white: 0.72), Color(white: 0.86)],
         startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -378,7 +382,7 @@ private struct Badge: View {
             .frame(height: 34)
             ZStack {
                 RoundedRectangle(cornerRadius: 4).fill(Self.panel)
-                Text("16C")
+                Text(model)
                     .font(.system(size: 17, weight: .black).width(.expanded))
                     .foregroundStyle(Color(white: 0.07))
             }

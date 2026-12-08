@@ -44,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct SN16CApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = CalculatorModel()
+    @State private var model12 = Calculator12CModel()
+    @State private var sciModels = SciModels()
 
     /// Drives in-app updates via Sparkle. Held for the app's lifetime so the updater keeps
     /// running; `startingUpdater: true` begins checking for updates at launch.
@@ -54,8 +56,8 @@ struct SN16CApp: App {
     )
 
     var body: some Scene {
-        Window("SN-16C", id: AppDelegate.windowID) {
-            CalculatorView(model: model)
+        Window("SN Voyager", id: AppDelegate.windowID) {
+            RootCalculatorView(model16: model, model12: model12, sciModels: sciModels)
                 .fixedSize()
                 .background(WindowShadow())
         }
