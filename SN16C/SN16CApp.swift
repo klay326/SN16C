@@ -18,6 +18,7 @@ import SwiftUI
 /// that prompt — then counted as closing the last one, and the app quit.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static let windowID = "main"
+    static let stackWindowID = "stack"
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -37,6 +38,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.isVisible && window.identifier?.rawValue.hasPrefix(Self.windowID) == true
         }
         if !isShowing { EnvironmentValues().openWindow(id: Self.windowID) }
+    }
+}
+
+/// Window menu item that brings the stack window back after it has been closed.
+struct ShowStackButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Show Stack") { openWindow(id: AppDelegate.stackWindowID) }
+            .keyboardShortcut("k")
     }
 }
 
@@ -67,6 +78,17 @@ struct SN16CApp: App {
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesView(updater: updaterController.updater)
             }
+            CommandGroup(after: .windowArrangement) {
+                ShowStackButton()
+            }
         }
+
+        // The stack registers, in a window beside the calculator.
+        Window("Stack", id: AppDelegate.stackWindowID) {
+            StackView(model: model)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.trailing)
+        .defaultLaunchBehavior(.presented)
     }
 }
