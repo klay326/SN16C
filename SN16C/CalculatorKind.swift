@@ -52,29 +52,27 @@ enum CalculatorKind: String, CaseIterable, Identifiable {
 
 /// The right-click menu's choice of calculator.
 struct CalculatorKindPicker: View {
-    @AppStorage(CalculatorKind.defaultsKey) private var kind = ""
+    @AppStorage(CalculatorKind.defaultsKey) private var kind = CalculatorKind.hp16c.rawValue
 
     var body: some View {
         Picker("Calculator", selection: $kind) {
             ForEach(CalculatorKind.allCases) { Text($0.title).tag($0.rawValue) }
         }
         .pickerStyle(.inline)
-        Button("Show the Chooser Again") { kind = "" }
     }
 }
 
-/// Shows the calculator chosen in `CalculatorKindPicker`, or the chooser on first launch.
+/// Shows the calculator chosen in the Calculator menu or the right-click picker; the 16C at first launch.
 struct RootCalculatorView: View {
     let model16: CalculatorModel
     let model12: Calculator12CModel
     let sciModels: SciModels
     let models41: Models41
-    @AppStorage(CalculatorKind.defaultsKey) private var kind = ""
+    @AppStorage(CalculatorKind.defaultsKey) private var kind = CalculatorKind.hp16c.rawValue
 
     var body: some View {
         switch CalculatorKind(rawValue: kind) {
-        case nil: CalculatorChooserView()
-        case .hp16c: CalculatorView(model: model16)
+        case nil, .hp16c: CalculatorView(model: model16)
         case .hp12c: Calculator12CView(model: model12)
         case .some(let k):
             if let variant = k.sciVariant {
@@ -86,32 +84,19 @@ struct RootCalculatorView: View {
     }
 }
 
-/// First-launch screen: pick which Voyager to use. It can be brought back from the right-click menu.
-struct CalculatorChooserView: View {
-    @AppStorage(CalculatorKind.defaultsKey) private var kind = ""
+/// The menu bar's Calculator menu: ⌘1 to ⌘8 pick a calculator.
+struct CalculatorCommands: Commands {
+    @AppStorage(CalculatorKind.defaultsKey) private var kind = CalculatorKind.hp16c.rawValue
 
-    var body: some View {
-        VStack(spacing: 14) {
-            Text("Choose a calculator")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Palette.legend)
-            ForEach(CalculatorKind.allCases) { option in
-                Button { kind = option.rawValue } label: {
-                    Text(option.title)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Palette.legend)
-                        .frame(width: 300, height: 38)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.2)))
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.gold.opacity(0.6)))
-                }
-                .buttonStyle(.plain)
+    var body: some Commands {
+        CommandMenu("Calculator") {
+            ForEach(Array(CalculatorKind.allCases.enumerated()), id: \.element.id) { index, option in
+                Toggle(
+                    option.title,
+                    isOn: Binding(get: { kind == option.rawValue }, set: { _ in kind = option.rawValue })
+                )
+                .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
             }
-            Text("You can change this later: right-click the calculator.")
-                .font(.system(size: 11))
-                .foregroundStyle(Palette.silverText)
         }
-        .padding(36)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.body))
-        .gesture(WindowDragGesture())
     }
 }

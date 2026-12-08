@@ -27,3 +27,5 @@ Done = `** TEST SUCCEEDED **`.
 ## Status log
 Steps 1-8 done. Tests: 63 new XCTest (Calculator41Tests, Calculator41ProgramTests) + 130 existing Swift Testing, all pass.
 UI (LCD41.swift, Model41.swift, View41.swift) builds and launches; NOT visually checked (screenshot was black). Next session: look at it, check layout/legends vs a handbook, then step 9 modules.
+
+Polish pass: 41 face redrawn (bevelled caps, front faces, dark bezel); first-launch chooser removed, Calculator menu (cmd-1..8) added, default 16C. Screenshot-checked: 2 ENTER 3 + shows 5.0000. Open: split 41 into own app target (needs name/bundle id/icon/Sparkle decisions), layout legends vs handbook.
