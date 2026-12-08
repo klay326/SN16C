@@ -19,6 +19,8 @@ npm run preview   # serve dist/ locally
 | `src/engine16c/calculator.test.ts` | Worked examples ported from `SN16CTests/CalculatorTests.swift`. |
 | `src/shared/` | Engine-agnostic pieces: seven-segment SVG LCD (`lcd.ts`), key panel (`keypad.ts`), storage, service-worker registration, theme. |
 | `src/sn16c/` | The SN-16C page: key layout, stack panel, run loop, keyboard map. |
+| `src/engine12c/`, `src/engineSci/` | The 12C engine and the scientific (10C/11C/15C) engine, ports of `SN16C/HP12C` and `SN16C/Sci`. Doubles rounded to ten digits, like the Swift code. Tests are ports of `Calculator12CTests`, `Calculator12CProgramTests` and `CalculatorSciTests`. |
+| `src/shared/voyager.ts`, `src/sn12c/`, `src/sciPage/`, `src/sn1[015]c/` | The shared Voyager page shell and the 12C, 15C, 11C and 10C pages. |
 | `sn16c/index.html`, `index.html` | One page per model, and the landing page. |
 | `public/` | Manifest, service worker, icons. The build injects the precache list into `sw.js`. |
 
@@ -30,7 +32,8 @@ npm run preview   # serve dist/ locally
 
 ## Not done yet
 
-- **SN-12C** (next: engine validated against `Calculator12CTests.swift`), **10C/11C/15C** and the **HP-41 family** (own apps later) are placeholders on the landing page. The 15C and 41 engines (`SN16C/Sci`, `HP41`) use Double rounded to ten digits rather than exact decimals, so they are straightforward ports but have no firmware oracle.
+- **SN-12C, 15C, 11C, 10C** are live (pages `/sn12c/`, `/sn15c/`, `/sn11c/`, `/sn10c/`). Their engines use Double rounded to ten digits like the Swift code, so they are straightforward ports with the Swift tests as oracle, not firmware fixtures.
+- The **HP-41 family** is a placeholder on the landing page.
 - SwiftWasm was assessed and not used; see `FEASIBILITY.md`.
 
 SN-16C is an independent reimplementation, written from scratch from the HP-16C Owner's Handbook and checked against the behaviour of the original. It contains no HP ROM, firmware or other HP code, and it is not a product of, or affiliated with, Hewlett-Packard.
