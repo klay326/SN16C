@@ -1,0 +1,46 @@
+@import '../shared/theme.css';
+
+.stage { display: flex; justify-content: center; padding: 12px 0 32px; }
+.main-col { flex: 1 1 auto; max-width: 440px; min-width: 0; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.toolbar a { margin-right: auto; text-decoration: none; }
+.toggle, .seg button, .switch { font: inherit; color: inherit; background: transparent; border: 1px solid #55565a; border-radius: 8px; padding: 4px 12px; cursor: pointer; }
+.toggle[aria-pressed='true'] { background: #2a2b2f; color: #f2f2ee; border-color: var(--gold); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; padding: 4px 10px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button[aria-pressed='true'] { background: #2a2b2f; color: #f2f2ee; border-color: var(--gold); position: relative; }
+.modules { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; margin-bottom: 10px; opacity: 0.9; }
+.modules label { white-space: nowrap; }
+.note { font-size: 12.5px; opacity: 0.8; margin-top: 14px; }
+
+/* The case: sizes follow its own width so legends stay in proportion on a phone. */
+.case { container-type: inline-size; background: linear-gradient(var(--case-top), var(--case-bottom)); border-radius: 14px; padding: 14px 4.5% 18px; box-shadow: 0 0 0 1px #000, 0 18px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 #3a3b40; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.badge { display: flex; justify-content: space-between; align-items: baseline; color: var(--gold); font-weight: 700; letter-spacing: 0.08em; padding: 0 2px 6px; }
+.badge .brand { font-size: clamp(14px, 5cqw, 22px); }
+.badge .model { font-size: clamp(11px, 4cqw, 16px); }
+.bezel { background: linear-gradient(#e6e6e6, #a8a8a8); border-radius: 6px; padding: 5px; margin-bottom: 12px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.lcd41 { display: block; width: 100%; height: auto; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.seg-ghost { fill: none; stroke: #1c1f1c; stroke-opacity: 0.045; stroke-width: 2.6; stroke-linecap: round; }
+.seg-shadow { fill: none; stroke: rgba(76, 87, 71, 0.7); stroke-width: 2.6; stroke-linecap: round; }
+.seg-on { fill: none; stroke: #1c1f1c; stroke-width: 2.6; stroke-linecap: round; }
+.seg-ink { fill: #1c1f1c; }
+.lcd41-ann { fill: #1c1f1c; font: 700 8px Helvetica, Arial, sans-serif; }
+
+.switches { display: flex; justify-content: center; gap: 4cqw; margin-bottom: 10px; }
+.switch { width: 20cqw; padding: 3px 0; font-size: 2.9cqw; font-weight: 700; background: #2b2c30; color: var(--legend); border-color: #000; border-radius: 4px; }
+.switch.on { background: var(--gold); color: #000; }
+
+.keys41 { display: grid; grid-template-columns: repeat(5, 1fr); column-gap: 3.4cqw; row-gap: 0.4cqw; font-size: 3cqw; padding: 2cqw 2cqw 0; background: #1a1b1e; border: 2px solid #8b8d92; border-radius: 8px; }
+.k41 { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.gold { color: var(--gold); font-size: 0.7em; font-weight: 600; text-align: center; height: 1.5em; line-height: 1.5em; white-space: nowrap; overflow: hidden; }
+.cap41 { appearance: none; position: relative; border: 0; padding: 0; margin: 0.4cqw 0 2.6cqw; height: 9.4cqw; color: var(--legend); font: inherit; cursor: pointer; border-radius: 5px; overflow: hidden; display: flex; flex-direction: column; background: linear-gradient(#5c5d61 0, #363739 1.5px, #363739 70%, #262729); box-shadow: 0 0 0 0.5cqw #000, 0 0.8cqw 0.6cqw 0.2cqw rgba(0, 0, 0, 0.5); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.cap41 .main { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; font-size: 1.05em; font-weight: 600; line-height: 1; white-space: nowrap; }
+.cap41 .front { flex: 0 0 28%; background: linear-gradient(#171819, #0d0d0e); color: var(--blue); font-size: 0.7em; font-weight: 700; text-align: right; padding-right: 8%; line-height: 2.1; }
+.cap41.role-digit { background: linear-gradient(#6b6c70 0, #454649 1.5px, #454649 70%, #333437); }
+.cap41.role-shift { background: linear-gradient(#fbcc6b 0, #efb338 1.5px, #e19a24 70%, #b87a15); color: #000; }
+.cap41.role-shift.lit { filter: brightness(1.25); }
+.cap41.down { transform: translateY(0.35cqw); filter: brightness(0.88); }
+.cap41:focus-visible, .switch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 700px) { body { padding-left: 8px; padding-right: 8px; } }

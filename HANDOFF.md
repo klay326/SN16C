@@ -1,29 +1,25 @@
-# HANDOFF — browser versions of the SN-16C emulators (branch `web`)
+# HANDOFF — KA-41 (HP-41C/CV/CX family) in the browser (branch `web-41`)
 
 ## Goal
-Port the HP-16C Swift engine to strict TypeScript under `web/`, prove it against the 3,204 firmware fixtures, and serve a PWA from a static nginx container.
+Port the Swift HP-41 engine (`HP41/*.swift`) to strict TypeScript in `web/src/engine41/`, with every `KA41Tests` case passing in Vitest, and serve it as page `/ka41/`.
 
 ## Rules
-- All new work under `web/`. Do not edit Swift sources or `SN16CTests`. No HP names/logos/ROMs. No commit/push. Do not touch any other machine.
-- Engine port mirrors `SN16C/Calculator.swift`, `Calculator+Program.swift`, `DecimalFloat.swift` line by line. Words are `bigint`, always masked to 64 bits after `0n - x`.
+- Do not edit Swift, `web/src/shared/`, or the Voyager work. Shared files allowed: `web/vite.config.ts` (add entry) and `web/src/landing.ts` (one card) only. No HP name/logos. No commit/push/deploy.
+- Mirror Swift exactly (even quirks, e.g. `testResult` is not reset by `perform` for `#`/GTO lines). Numbers are JS doubles rounded by `r10` (ten digits).
 
 ## Test command
-`cd web && npm install && npm test && npm run build`
+`cd web && npm test && npm run build`
 
 ## Steps (tick; add one line under each)
-1. [x] `web/` scaffold: package.json (vite, typescript, vitest only), tsconfig strict, vite.config.ts. Check: `npm test` runs.
-2. [x] `web/src/engine16c/decimal.ts`: `class DecimalFloat`, `make()`, add/sub/mul/div, `word`, `fromWord(w: bigint): DecimalFloat|null`, `cells()`, `FloatEntry`. Check: float fixtures.
-3. [x] `web/src/engine16c/calculator.ts`: `class Calculator` with `keyDown(key: Key): boolean`, `keyUp()`, `press(key)`, `lcd(): Lcd`, `run(maxSteps)`, (program code is in the same file). Check: integer/program fixtures.
-4. [x] `web/src/engine16c/fixtures.test.ts`: replay `../../SN16CTests/Fixtures/*.txt` like `FirmwareTests.swift` (held + released display, `!` known differences). Check: all 3,204 pass.
-5. [x] `web/src/engine16c/calculator.test.ts`: worked examples ported from `SN16CTests/CalculatorTests.swift`. Check: pass.
-6. [x] `web/src/shared/` (lcd.ts seven-segment SVG, keypad.ts, store.ts, stack panel) and `web/src/sn16c/` page (keys from `KeyLayout.swift`, holds SHOW/STATUS/MEM/SST, keyboard map, localStorage). Check: BEEFCAFE in hex.
-7. [x] PWA: `public/manifest.webmanifest`, `public/sw.js`, icons; landing `index.html` listing models; 12C NOT done (landing card says Planned).
-8. [x] `web/Dockerfile` (nginx:alpine, no-cache sw.js), `web/compose.yaml` (PORT env), `web/DEPLOY.md`, `web/README.md` (notes for 15C and 41). Check: `npm run build`, `npx vite preview`.
+1. [x] `web/src/engine41/calculator.ts` (one file for steps 1-4 incl. functions/program/keys): `class Calculator41` (state, `static r10(v)`, `checked`, stack, entry editing, `format(v,fmt,n,grouping,commaRadix)`, `displayText`, `lcd`). Check: display tests.
+2. [x] `web/src/engine41/functions.ts`: `execute(c, name, arg)` (all core functions), `coreFunctions`, `ArgKind.of`. Check: arithmetic/trig/stats tests.
+3. [x] `web/src/engine41/program.ts`: `Instr41`, `Prompt41`, `perform`, `findLabel`, `segment`, `runToEnd`, `step`, `insert`. Check: program tests.
+4. [x] `web/src/engine41/layout.ts`: 35-key `LAYOUT`, `pressKey(c,id): boolean`, `pressCharacter`, CATALOG, ASN, USER, prompts. Check: keystroke tests.
+5. [x] `web/src/engine41/modules.ts`: Extended Functions, Math, Time; `setNow(fn)`. Check: module/time tests.
+6. [x] `web/src/engine41/*.test.ts`: all 3 Swift test files ported 1:1 (`calculator.test.ts`, `program.test.ts`, `extra.test.ts`). Check: `npx vitest run src/engine41`.
+7. [x] `web/src/ka41/{main.ts,lcd.ts,layout.ts,ka41.css,model.ts}` + `web/ka41/index.html`: SVG 14-segment LCD, key panel, model switch 41C/CV/CX, module toggles, USER/PRGM/ALPHA switches, PC keyboard, localStorage per model.
+8. [x] `web/vite.config.ts` (+ `ka41` input) and the card in `web/index.html` (landing.ts only imports CSS). Check: `npm run build`, `dist/ka41/index.html` exists in sw precache.
+9. [x] Verify: `npx vite preview`, open `/ka41/`; `2 ENTER 3 +` shows `5.0000`; ALPHA string shows. Report ported/verified/missing.
 
-## Notes
-- Fixture files: tab-separated entries `display|annunciators[|heldDisplay|heldAnn|kind]`; display is 11 cells with `.` `,` after their cell.
-
-## Status (done)
-- Steps 1-8 done: 58 tests pass (3,204 fixtures + 50 worked examples), `npm run build` ok, BEEFCAFE verified in browser pane.
-- Not verified: service worker offline (embedded browser blocks SW registration), Docker (not installed). 12C/15C/41 not ported.
-- Next: `src/engine12c/` validated against `SN16CTests/Calculator12CTests.swift`, then `src/sn12c/` page.
+Done: 74 engine41 tests (Swift has 73 + 1 tie-rounding test) pass; `npm test` 132 pass; build ok; browser: 2 ENTER 3 + = 5.0000, ALPHA HELLO.
+Open quirk (mirrored): `perform` does not reset `testResult` for `#`/GTO/XEQ lines, so a false test can skip two lines.

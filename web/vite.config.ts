@@ -43,6 +43,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         sn16c: resolve(__dirname, 'sn16c/index.html'),
+        ka41: resolve(__dirname, 'ka41/index.html'),
       },
     },
   },
