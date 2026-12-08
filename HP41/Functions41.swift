@@ -28,10 +28,10 @@ enum ArgKind: String, Codable {
         case "STO", "RCL", "ST+", "ST-", "ST*", "ST/", "X<>", "ISG", "DSE", "VIEW", "ASTO", "ARCL", "ΣREG":
             .reg
         case "SF", "CF", "FS?", "FS?C", "FC?", "FC?C": .flag
-        case "FIX", "SCI", "ENG", "TONE": .digit
+        case "FIX", "SCI", "ENG", "TONE", "CATALOG": .digit
         case "SIZE": .size
         case "DEL": .lines
-        case "LBL", "GTO", "XEQ", "CLP": .label
+        case "LBL", "GTO", "XEQ", "CLP", "ASN": .label
         default: .none
         }
     }

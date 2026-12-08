@@ -22,7 +22,7 @@ enum Model41: String, Codable, CaseIterable {
         case .cx41: "41CX"
         }
     }
-    var builtInModules: [String] { self == .cx41 ? ["Extended Functions"] : [] }
+    var builtInModules: [String] { self == .cx41 ? ["Extended Functions", "Time"] : [] }
 }
 
 /// What the display says when a function can't run.
@@ -107,6 +107,11 @@ struct Calculator41: Codable, Equatable {
     var progText: String?
     /// Set by BEEP and TONE; the model plays the sound and clears it.
     var beep = false
+    /// USER-mode key assignments: key id (with an `s` prefix for the shifted position) to a function or label.
+    var assignments: [String: String] = [:]
+    /// A name waiting for the key it is to be assigned to.
+    var assigning: String?
+    var catalog: Catalog41?
     /// The outcome of the last test function; a false one skips the next program line.
     var testResult: Bool?
 
@@ -477,4 +482,10 @@ extension Calculator41 {
     func display(_ v: Double) -> String {
         Self.format(v, format, digits, grouping: flags[29], commaRadix: !flags[28])
     }
+}
+
+/// A CATALOG being browsed: 1 your labels, 2 module functions, 3 built-in functions.
+struct Catalog41: Codable, Equatable {
+    var kind: Int
+    var index = 0
 }

@@ -444,7 +444,7 @@ final class Calculator41Tests: XCTestCase {
         XCTAssertEqual(Model41.c41.totalRegisters, 64)
         XCTAssertEqual(Model41.cv41.totalRegisters, 319)
         XCTAssertEqual(Model41.cx41.totalRegisters, 319)
-        XCTAssertEqual(calc(.cx41).modules, ["Extended Functions"])
+        XCTAssertEqual(calc(.cx41).modules, ["Extended Functions", "Time"])
     }
 
     func testStateSurvivesEncoding() throws {

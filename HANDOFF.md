@@ -31,5 +31,11 @@ S3. [x] `KA41/`: `KA41App.swift` (@main, Models, Model41 menu), Info.plist (Spar
 S4. [x] `project.pbxproj`: targets KA41 + KA41Tests, groups HP41/Shared/KA41/KA41Tests; schemes KA41 + SN16C tests both.
 S5. [x] Tests to `KA41Tests/` (`@testable import KA41`); `release-ka41.sh` copy of release.sh with TODO placeholders. Test command above must pass.
 
+## Phase 2 (this round)
+T1. [x] `HP41/Module41.swift`: `Time` module (TIME DATE DOW DATE+ DDAYS MDY DMY ADATE ATIME ATIME24; `Calculator41.now` injectable), built into 41CX. Check: KA41Tests/Calculator41ExtraTests.
+T2. [x] `HP41/Keys41.swift`: CATALOG 1-3 browse (SST/BST, R/S runs, ← exits) and ASN (name then key; used in USER mode). Check: same tests.
+T3. [x] Full test run; commit. Not doable without user: legend check (needs photo), Sparkle/release keys, push.
+
 ## Status log
 Steps 1-8 done earlier (41 engine/UI, 63 tests). Polish + Calculator menu done (3d4c465). KA-41 split done (S1-S5), both apps launch, all tests pass. Placeholder icon; no real Sparkle keys/feed for KA-41 yet.
+Phase 2 done: Time module (CX), CATALOG, ASN; 73 KA41 tests. Still needs user: legend photo, Sparkle/release keys, push.

@@ -24,6 +24,10 @@ extension Calculator41 {
             pausing = false
             return true
         }
+        if catalog != nil, !["user", "prgm", "alpha"].contains(id) { return pressInCatalog(id) }
+        catalog = nil
+        if assigning != nil, !["user", "prgm", "alpha"].contains(id) { return assign(toKey: id) }
+        assigning = nil
         switch id {
         case "user":
             userMode.toggle()
@@ -63,6 +67,15 @@ extension Calculator41 {
             }
         }
 
+        if userMode, !alphaMode, !prgm, let target = assignments[(shifted ? "s" : "") + id] {
+            if let i = findLabel(target) {
+                returns = []
+                pc = i + 1
+                running = true
+                return true
+            }
+            return pressFunction(target)
+        }
         if userMode, !alphaMode, !prgm, let label = userLabel(spec, shifted: shifted), let i = findLabel(label) {
             returns = []
             pc = i + 1
@@ -156,6 +169,19 @@ extension Calculator41 {
             insert(Instr41(name, arg))
             return true
         }
+        if name == "CATALOG" {
+            guard case .reg(let n)? = arg, (1...3).contains(n) else {
+                message = Err41.nonexistent.text
+                return true
+            }
+            catalog = Catalog41(kind: n)
+            return true
+        }
+        if name == "ASN" {
+            guard case .label(let l)? = arg else { return false }
+            assigning = l
+            return true
+        }
         do {
             switch name {
             case "XEQ":
@@ -182,6 +208,68 @@ extension Calculator41 {
         while e.hasSuffix("E") || e.hasSuffix("E-") { e.removeLast() }
         if e.isEmpty || e == "-" { return }
         insert(Instr41("#", text: e))
+    }
+
+    // MARK: CATALOG and ASN
+
+    /// The names a catalog lists.
+    func catalogItems(_ kind: Int) -> [String] {
+        switch kind {
+        case 1:
+            return program.compactMap { line in
+                if line.name == "LBL", case .label(let l)? = line.arg, l.count > 1, !l.allSatisfy(\.isNumber) { return l }
+                return nil
+            }
+        case 2:
+            return Modules41.all.filter { modules.contains($0.name) }.flatMap { $0.functions.keys }.sorted()
+        default:
+            return Self.coreFunctions.filter { $0.first?.isLetter == true || $0.contains("?") }.sorted()
+        }
+    }
+
+    private mutating func pressInCatalog(_ id: String) -> Bool {
+        guard var cat = catalog, let spec = Layout41.byId[id] else { return false }
+        shift = false
+        let items = catalogItems(cat.kind)
+        switch spec.plain {
+        case "SST":
+            if cat.index + 1 < items.count { cat.index += 1; catalog = cat } else { catalog = nil; message = "END OF CAT" }
+        case "BST":
+            cat.index = max(cat.index - 1, 0)
+            catalog = cat
+        case "←":
+            catalog = nil
+        case "R/S":
+            catalog = nil
+            guard cat.index < items.count else { return true }
+            let name = items[cat.index]
+            if cat.kind == 1 {
+                if let i = findLabel(name) {
+                    returns = []
+                    pc = i + 1
+                    running = true
+                }
+                return true
+            }
+            return pressFunction(name)
+        default:
+            return false
+        }
+        return true
+    }
+
+    /// The key pressed after ASN "NAME" takes the assignment.
+    private mutating func assign(toKey id: String) -> Bool {
+        guard let spec = Layout41.byId[id], let name = assigning else { return false }
+        if spec.plain == "SHIFT" {
+            shift.toggle()
+            return true
+        }
+        let key = (shift ? "s" : "") + id
+        shift = false
+        assigning = nil
+        assignments[key] = name
+        return true
     }
 
     // MARK: ALPHA
@@ -379,6 +467,12 @@ extension Calculator41 {
     /// The text shown, before it is cut into cells.
     var displayText: String {
         if let message { return message }
+        if let cat = catalog {
+            let items = catalogItems(cat.kind)
+            if cat.index < items.count { return cat.kind == 1 ? "\"" + items[cat.index] : items[cat.index] }
+            return "CAT \(cat.kind) EMPTY"
+        }
+        if let name = assigning { return "ASN \(name)" }
         if let p = prompt { return p.text }
         if prgm {
             if let e = progEntry { return Self.entryText(e) + "_" }
