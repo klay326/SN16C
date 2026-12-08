@@ -29,3 +29,4 @@ Port the Swift 12C and scientific (10C/11C/15C) engines to strict TypeScript und
 
 ## Status log
 All steps done.
+- Merged branch web-41 (KA-41 port, `web/src/engine41`, `web/ka41`) into web with the Voyager ports; both suites run under one `npm test`.
