@@ -10,14 +10,14 @@ Add 41C, 41CV and 41CX as new calculators (alpha 12-char LCD, 35 keys, RPN+LASTX
 - Prior phases (16C, 12C, 10C/11C/15C, 124 tests) are done and must keep passing.
 
 ## Steps (tick; add one line under each)
-1. [ ] `HP41/Engine41.swift`: `struct Calculator41: Codable, Equatable` (`model: Model41`, stack x/y/z/t/lastX, regs, flags[56], alpha, fmt/digits/angle), `mutating func execute(_ name: String, _ arg: Operand?) throws`, `static func format(...)`. Check: Calculator41Tests math/stack/format.
-2. [ ] `HP41/Program41.swift`: `Instr41`, `Operand`, program lines, labels, GTO/XEQ/RTN/END, tests (X?Y, ISG/DSE, FS?), `step()`, `pressKey(id:)` with arg prompts (IND, ST). Check: program tests (sum loop, factorial, subroutine).
-3. [ ] `HP41/Layout41.swift`: 35-key table (plain, shifted, alpha letter). Check: 35 unique ids; each name executes or is a prompt.
-4. [ ] `HP41/LCD41.swift`: `Lcd41` cells (12 chars, glued . , :, annunciators) + `AlphaLCDView` (14-segment drawing). Check: build; cell tests.
-5. [ ] `HP41/Model41.swift` + `View41.swift`: `Calculator41Model` (persist, run loop), `Calculator41View` (case, LCD, keys, USER/PRGM/ALPHA switch). Check: build, launch.
-6. [ ] `CalculatorKind.swift` + `SN16CApp.swift`: add hp41c/hp41cv/hp41cx, `RootCalculatorView` case. Check: build; chooser lists 8.
-7. [ ] `HP41/Module41.swift`: `protocol Module41` (name, functions by name) + registry; `MathModule41` (SINH, COSH, TANH, ASINH, ACOSH, ATANH). Check: module tests.
-8. [ ] Full test run; run the app; write report (implemented / verified / missing).
+1. [x] `HP41/Engine41.swift` (+Functions41.swift): `struct Calculator41: Codable, Equatable` (`model: Model41`, stack x/y/z/t/lastX, regs, flags[56], alpha, fmt/digits/angle), `mutating func execute(_ name: String, _ arg: Operand?) throws`, `static func format(...)`. Check: Calculator41Tests math/stack/format.
+2. [x] `HP41/Program41.swift` (+Keys41.swift): `Instr41`, `Operand`, program lines, labels, GTO/XEQ/RTN/END, tests (X?Y, ISG/DSE, FS?), `step()`, `pressKey(id:)` with arg prompts (IND, ST). Check: program tests (sum loop, factorial, subroutine).
+3. [x] `HP41/Layout41.swift`: 35-key table (plain, shifted, alpha letter). Check: 35 unique ids; each name executes or is a prompt.
+4. [x] `HP41/LCD41.swift`: `Lcd41` cells (12 chars, glued . , :, annunciators) + `AlphaLCDView` (14-segment drawing). Check: build; cell tests.
+5. [x] `HP41/Model41.swift` + `View41.swift`: `Calculator41Model` (persist, run loop), `Calculator41View` (case, LCD, keys, USER/PRGM/ALPHA switch). Check: build, launch.
+6. [x] `CalculatorKind.swift` + `SN16CApp.swift`: add hp41c/hp41cv/hp41cx, `RootCalculatorView` case. Check: build; chooser lists 8.
+7. [x] `HP41/Module41.swift`: `protocol Module41` (name, functions by name) + registry; `MathModule41` (SINH, COSH, TANH, ASINH, ACOSH, ATANH). Check: module tests.
+8. [x] Full test run; run the app; write report (implemented / verified / missing).
 9. [ ] Later (not this session): Stat, Time (41CX built-in clock), Financial, Extended Functions, X-Memory, printer, HP-IL, card reader, SOLVE/INTEG pacs.
 
 ## Test command
@@ -25,4 +25,5 @@ cd /Users/kladams/projects/SN16C-12c && xcodebuild -project SN16C.xcodeproj -sch
 Done = `** TEST SUCCEEDED **`.
 
 ## Status log
-(none yet)
+Steps 1-8 done. Tests: 63 new XCTest (Calculator41Tests, Calculator41ProgramTests) + 130 existing Swift Testing, all pass.
+UI (LCD41.swift, Model41.swift, View41.swift) builds and launches; NOT visually checked (screenshot was black). Next session: look at it, check layout/legends vs a handbook, then step 9 modules.
