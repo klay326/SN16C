@@ -1,0 +1,6 @@
+# Context is the repository root; keep only what the web build needs.
+*
+!web
+!SN16CTests/Fixtures
+web/node_modules
+web/dist

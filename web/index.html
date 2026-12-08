@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#16171a" />
+    <meta name="description" content="Independent browser emulators of classic programmable calculators." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <title>SN Calculators</title>
+  </head>
+  <body class="landing">
+    <main>
+      <h1>SN Calculators</h1>
+      <p class="lead">Independent emulators of classic programmable calculators, running entirely in your browser. Nothing is sent anywhere; your calculator’s state stays in this browser.</p>
+      <ul class="cards" id="cards">
+        <li class="card ready">
+          <a href="./sn16c/">
+            <strong>SN-16C</strong>
+            <span>Computer scientist: hex, decimal, octal and binary, word sizes to 64 bits, floating point, keystroke programming. Checked against recorded firmware behaviour.</span>
+            <em>Open</em>
+          </a>
+        </li>
+        <li class="card soon"><strong>SN-12C</strong><span>Financial: TVM, cash flows, amortization, depreciation.</span><em>Planned</em></li>
+        <li class="card soon"><strong>SN-10C / 11C / 15C</strong><span>Scientific. The 15C adds complex numbers, matrices, SOLVE and integration.</span><em>Planned</em></li>
+        <li class="card soon"><strong>SN-41 family</strong><span>41C, 41CV and 41CX: alpha display, keystroke programming, plug-in modules.</span><em>Planned</em></li>
+      </ul>
+      <p class="fine">
+        These are independent reimplementations, written from scratch and checked against the behaviour of the originals. They contain no ROM, firmware or other code from Hewlett-Packard, and are not products of, or affiliated with, Hewlett-Packard.
+      </p>
+    </main>
+    <script type="module" src="./src/landing.ts"></script>
+  </body>
+</html>

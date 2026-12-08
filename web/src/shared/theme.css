@@ -1,0 +1,25 @@
+:root {
+  --page: #101113;
+  --page-text: #d9d9d4;
+  --case-top: #1b1c1f;
+  --case-bottom: #121315;
+  --cap-face: #303134;
+  --cap-bevel: #55565a;
+  --cap-front: #17181a;
+  --legend: #e9e9e4;
+  --gold: #e9a62a;
+  --gold-face: #eba52a;
+  --gold-front: #c88a17;
+  --blue: #4aa3ee;
+  --blue-face: #3a98e6;
+  --blue-front: #1f78c4;
+  --ink: #1c1e1c;
+}
+@media (prefers-color-scheme: light) {
+  :root { --page: #e8e6df; --page-text: #26262a; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--page-text); }
+body { font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; min-height: 100dvh; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); -webkit-text-size-adjust: 100%; }
+a { color: var(--gold); }
+kbd { font: 0.85em ui-monospace, Menlo, monospace; border: 1px solid #55565a; border-radius: 4px; padding: 0 4px; }
