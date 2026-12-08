@@ -42,13 +42,13 @@ struct Calculator41View: View {
                 .fill(Palette.body)
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(white: 0.2), lineWidth: 1)))
         .contextMenu {
-            Button("About SN Voyager") {
+            Button("About KA-41") {
                 NSApp.activate()
                 NSApp.orderFrontStandardAboutPanel(nil)
             }
-            Button("Hide SN Voyager") { NSApp.hide(nil) }
+            Button("Hide KA-41") { NSApp.hide(nil) }
             Divider()
-            CalculatorKindPicker()
+            Model41Picker()
             Divider()
             ForEach(Modules41.all.filter { !model.kind.builtInModules.contains($0.name) }, id: \.name) { module in
                 Toggle(
@@ -59,7 +59,7 @@ struct Calculator41View: View {
             }
             Toggle("Key Click", isOn: $keyClick)
             Divider()
-            Button("Quit SN Voyager") { NSApp.terminate(nil) }
+            Button("Quit KA-41") { NSApp.terminate(nil) }
         }
         .gesture(WindowDragGesture())
         .allowsWindowActivationEvents(true)
@@ -89,7 +89,7 @@ struct Calculator41View: View {
                             startPoint: .top, endPoint: .bottom)))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.black.opacity(0.5), lineWidth: 0.5))
             Spacer(minLength: 8)
-            Badge(model: calc.model.badge)
+            Badge(model: calc.model.badge, mark: "ka")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 14)

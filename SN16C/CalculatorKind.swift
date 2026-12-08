@@ -12,7 +12,7 @@ import SwiftUI
 /// Which calculator the window shows. The choice is remembered between launches; an
 /// empty value means the person hasn't chosen yet.
 enum CalculatorKind: String, CaseIterable, Identifiable {
-    case hp10c, hp11c, hp12c, hp15c, hp16c, hp41c, hp41cv, hp41cx
+    case hp10c, hp11c, hp12c, hp15c, hp16c
 
     static let defaultsKey = "calculatorKind"
 
@@ -25,9 +25,6 @@ enum CalculatorKind: String, CaseIterable, Identifiable {
         case .hp12c: "SN-12C — financial"
         case .hp15c: "SN-15C — advanced scientific"
         case .hp16c: "SN-16C — programmer"
-        case .hp41c: "SN-41C — alphanumeric"
-        case .hp41cv: "SN-41CV — alphanumeric, more memory"
-        case .hp41cx: "SN-41CX — extended functions"
         }
     }
 
@@ -36,15 +33,6 @@ enum CalculatorKind: String, CaseIterable, Identifiable {
         case .hp10c: .c10
         case .hp11c: .c11
         case .hp15c: .c15
-        default: nil
-        }
-    }
-
-    var model41: Model41? {
-        switch self {
-        case .hp41c: .c41
-        case .hp41cv: .cv41
-        case .hp41cx: .cx41
         default: nil
         }
     }
@@ -67,7 +55,6 @@ struct RootCalculatorView: View {
     let model16: CalculatorModel
     let model12: Calculator12CModel
     let sciModels: SciModels
-    let models41: Models41
     @AppStorage(CalculatorKind.defaultsKey) private var kind = CalculatorKind.hp16c.rawValue
 
     var body: some View {
@@ -75,16 +62,12 @@ struct RootCalculatorView: View {
         case nil, .hp16c: CalculatorView(model: model16)
         case .hp12c: Calculator12CView(model: model12)
         case .some(let k):
-            if let variant = k.sciVariant {
-                CalculatorSciView(model: sciModels.model(for: variant))
-            } else if let kind41 = k.model41 {
-                Calculator41View(model: models41.model(for: kind41))
-            }
+            if let variant = k.sciVariant { CalculatorSciView(model: sciModels.model(for: variant)) }
         }
     }
 }
 
-/// The menu bar's Calculator menu: ⌘1 to ⌘8 pick a calculator.
+/// The menu bar's Calculator menu: ⌘1 to ⌘5 pick a calculator.
 struct CalculatorCommands: Commands {
     @AppStorage(CalculatorKind.defaultsKey) private var kind = CalculatorKind.hp16c.rawValue
 

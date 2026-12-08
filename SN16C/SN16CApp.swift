@@ -46,7 +46,6 @@ struct SN16CApp: App {
     @State private var model = CalculatorModel()
     @State private var model12 = Calculator12CModel()
     @State private var sciModels = SciModels()
-    @State private var models41 = Models41()
 
     /// Drives in-app updates via Sparkle. Held for the app's lifetime so the updater keeps
     /// running; `startingUpdater: true` begins checking for updates at launch.
@@ -58,7 +57,7 @@ struct SN16CApp: App {
 
     var body: some Scene {
         Window("SN Voyager", id: AppDelegate.windowID) {
-            RootCalculatorView(model16: model, model12: model12, sciModels: sciModels, models41: models41)
+            RootCalculatorView(model16: model, model12: model12, sciModels: sciModels)
                 .fixedSize()
                 .background(WindowShadow())
         }

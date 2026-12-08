@@ -8,7 +8,7 @@
 // -----------------------------------------------------------------------------
 
 import XCTest
-@testable import SN16C
+@testable import KA41
 
 /// Expected values here are worked out by hand or from well-known constants. None is checked against
 /// real HP-41 hardware or the HP handbook yet.

@@ -24,8 +24,12 @@ Add 41C, 41CV and 41CX as new calculators (alpha 12-char LCD, 35 keys, RPN+LASTX
 cd /Users/kladams/projects/SN16C-12c && xcodebuild -project SN16C.xcodeproj -scheme SN16C -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" test 2>&1 | tail -30
 Done = `** TEST SUCCEEDED **`.
 
-## Status log
-Steps 1-8 done. Tests: 63 new XCTest (Calculator41Tests, Calculator41ProgramTests) + 130 existing Swift Testing, all pass.
-UI (LCD41.swift, Model41.swift, View41.swift) builds and launches; NOT visually checked (screenshot was black). Next session: look at it, check layout/legends vs a handbook, then step 9 modules.
+## Split: separate 41 app (user-approved pbxproj edit) — product KA-41, module KA41, bundle com.kladams.ka41
+S1. [x] Move `SN16C/HP41`->`HP41/`; `KeySound`,`WindowShadow`,`KeyableWindow`,`CheckForUpdatesView`+Palette/BrushedMetal/Badge (new `Shared/Look.swift`) ->`Shared/`.
+S2. [x] Remove 41 from `CalculatorKind.swift`/`SN16CApp.swift` (Voyager app = 5 calculators).
+S3. [x] `KA41/`: `KA41App.swift` (@main, Models, Model41 menu), Info.plist (Sparkle placeholders, updater off), Assets (copy icon).
+S4. [x] `project.pbxproj`: targets KA41 + KA41Tests, groups HP41/Shared/KA41/KA41Tests; schemes KA41 + SN16C tests both.
+S5. [x] Tests to `KA41Tests/` (`@testable import KA41`); `release-ka41.sh` copy of release.sh with TODO placeholders. Test command above must pass.
 
-Polish pass: 41 face redrawn (bevelled caps, front faces, dark bezel); first-launch chooser removed, Calculator menu (cmd-1..8) added, default 16C. Screenshot-checked: 2 ENTER 3 + shows 5.0000. Open: split 41 into own app target (needs name/bundle id/icon/Sparkle decisions), layout legends vs handbook.
+## Status log
+Steps 1-8 done earlier (41 engine/UI, 63 tests). Polish + Calculator menu done (3d4c465). KA-41 split done (S1-S5), both apps launch, all tests pass. Placeholder icon; no real Sparkle keys/feed for KA-41 yet.

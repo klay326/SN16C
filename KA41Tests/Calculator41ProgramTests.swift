@@ -8,7 +8,7 @@
 // -----------------------------------------------------------------------------
 
 import XCTest
-@testable import SN16C
+@testable import KA41
 
 /// Programming tests. Expected results are worked out by hand; none is checked against a real 41.
 final class Calculator41ProgramTests: XCTestCase {

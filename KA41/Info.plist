@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- TODO: placeholders. Generate a key with `generate_keys --account ka41`, put its public half
+	     here, host an appcast at the feed URL, then start the updater in KA41App.swift. -->
+	<key>SUFeedURL</key>
+	<string>https://example.invalid/ka41/appcast.xml</string>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+</dict>
+</plist>
