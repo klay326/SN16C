@@ -1,6 +1,6 @@
 {
-  "name": "SN Voyager calculators",
-  "short_name": "SN-16C",
+  "name": "Calculators",
+  "short_name": "Calculators",
   "description": "Independent emulators of programmer's and financial calculators, running in the browser.",
   "start_url": "./",
   "scope": "./",

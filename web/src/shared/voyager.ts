@@ -1,6 +1,7 @@
 // Page shell shared by the Voyager-style models (12C, 10C, 11C, 15C): dark case, LCD bezel, keypad,
 // toolbar, physical-keyboard map, program-run loop and localStorage persistence. The model supplies
 // its engine through a `VoyagerHost`.
+import { createFace } from './face'
 import { createKeypad, type KeyGroup, type KeySpec } from './keypad'
 import { createLcd, type Annunciator, type LcdCell } from './lcd'
 import { registerServiceWorker } from './pwa'
@@ -14,7 +15,7 @@ export interface VoyagerDisplay {
 
 /** What a model has to provide. Keys are the engine's own key ids. */
 export interface VoyagerHost<K extends string> {
-  /** Page title and case badge, e.g. "SN-12C". */
+  /** Page title and case badge, e.g. "12C". */
   name: string
   /** Small caption beside the badge, e.g. "FINANCIAL". */
   tagline: string
@@ -60,21 +61,12 @@ export function mountVoyager<K extends string>(host: VoyagerHost<K>, root = '../
   })
 
   const app = document.getElementById('app')!
-  const body = document.createElement('div')
-  body.className = 'case'
-  const badge = document.createElement('div')
-  badge.className = 'badge'
-  const brand = document.createElement('span')
-  brand.className = 'brand'
-  brand.textContent = host.name
-  const model = document.createElement('span')
-  model.className = 'model'
-  model.textContent = host.tagline
-  badge.append(brand, model)
-  const bezel = document.createElement('div')
-  bezel.className = 'bezel'
-  bezel.appendChild(lcdView.el)
-  body.append(badge, bezel, keypad.el)
+  const body = createFace({
+    model: host.name,
+    title: `${host.name} ${host.tagline.toLowerCase()}`,
+    lcd: lcdView.el,
+    keypad: keypad.el,
+  })
 
   const toolbar = document.createElement('div')
   toolbar.className = 'toolbar'
@@ -99,8 +91,8 @@ export function mountVoyager<K extends string>(host: VoyagerHost<K>, root = '../
   const note = document.createElement('p')
   note.className = 'note'
   note.innerHTML =
-    `${host.keyboardHelp}<br>${host.name} is ${host.blurb}, written from scratch from the original’s published handbook. ` +
-    'It contains no ROM, firmware or other code from the original maker, and it is not a product of, or affiliated with, Hewlett-Packard.'
+    `${host.keyboardHelp}<br>These are independent reimplementations, written from scratch from the originals’ published handbooks. ` +
+    'They contain no ROM, firmware or other code from the original maker, and are not products of, or affiliated with, Hewlett-Packard.'
 
   const stage = document.createElement('div')
   stage.className = 'stage'

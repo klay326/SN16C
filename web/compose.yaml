@@ -1,12 +1,12 @@
 # Run from the repository root:  docker compose -f web/compose.yaml up -d --build
 # Change the published port with PORT (default 8080), e.g.  PORT=9000 docker compose ...
 services:
-  sn-calculators:
+  calculators:
     build:
       context: ..
       dockerfile: web/Dockerfile
-    image: sn-calculators:latest
-    container_name: sn-calculators
+    image: calculators:latest
+    container_name: calculators
     restart: unless-stopped
     ports:
       - "${PORT:-8080}:80"

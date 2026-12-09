@@ -35,7 +35,7 @@ function precacheServiceWorker(): Plugin {
 }
 
 /** One page per model: `<id>/index.html`, each built as its own Vite entry (and so precached by the service worker). */
-const MODELS = ['sn16c', 'sn12c', 'sn15c', 'sn11c', 'sn10c', 'ka41']
+const MODELS = ['16c', '12c', '15c', '11c', '10c', '41']
 const pages = Object.fromEntries(MODELS.map((id) => [id, resolve(__dirname, id, 'index.html')]))
 
 export default defineConfig({

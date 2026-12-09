@@ -1,32 +1,27 @@
-# HANDOFF — Voyager models (12C, 15C, 11C, 10C) in the browser (branch `web`, worktree SN16C-12c)
+# HANDOFF — remove SN/KA branding from the web site (branch `web`, worktree SN16C-12c)
 
 ## Goal
-Port the Swift 12C and scientific (10C/11C/15C) engines to strict TypeScript under `web/`, prove them with the ported Swift tests in Vitest, and serve one page per model.
+Names are plain model numbers (16C, 12C, 15C, 11C, 10C, 41), no "sn" badge, no SOFTWARE NERD strip, URLs /16c/ … /41/ with redirects from the old paths.
 
 ## Rules
-- Only touch `web/` (+ this file). No Swift edits, nothing HP-41 (other session, branch web-41). No commit/push/deploy. No HP names/logos; pages say "SN-12C" etc. + not-affiliated note.
-- Swift `Double` + `round10` maps 1:1 to JS `number` (`toExponential(9)`); no BigInt needed. No runtime deps.
-- I own `web/src/shared` and `web/vite.config.ts`. 16C must keep passing (`npm test`).
+- Presentation/naming only under `web/`. No engine/test logic, no Swift, no commit/push/deploy.
+- Keep the not-affiliated disclaimer ("These are independent reimplementations … not products of, or affiliated with, Hewlett-Packard"), no HP names/logos elsewhere.
+- Renamed localStorage keys migrate once from the old key: `migrateKey(old, new)` in `web/src/shared/storage.ts`.
 
 ## Test command
-`cd web && npm test && npm run build`  (then `npx vite preview` and press keys in each page)
+`cd web && npm test && npm run build` (211 tests), then `npx vite preview`; check
+`grep -rniE "SN-?1|SN-?4|sn voyager|software.?nerd|KA-?41|ka41 " web/src web/index.html web/*/index.html web/public web/README.md web/DEPLOY.md` (only the old-path redirect pages may match).
 
 ## Steps (tick; add one line under each)
-1. [x] Shared: `web/src/shared/voyager.ts` `mountVoyager(opts): VoyagerApp` (case, badge, LCD, keypad, keyboard map, reset, localStorage) + `voyager.css`; `sn16c.css` imports it. Check: 16C page still builds.
-   - shared/voyager.ts+panel.ts+voyager.css done; sn16c.css now just imports voyager.css.
-2. [x] `web/src/engine12c/number.ts` (round10, roundToDecimals, fixedDigits), `calendar.ts` (days, date, parse, price, yield), `finance.ts` (solve, npv, irr, depreciation). Check: ported number/calendar tests.
-   - number/calendar/finance/layout ported (doubles + round10 w/ printf-style ties).
-3. [x] `web/src/engine12c/calculator.ts`: `class Calculator12C { press(key: Key12): boolean; step(): void; get lcd(): Lcd12; get displayText(): string; toJSON/fromJSON }`. Check: `calculator.test.ts` + `program.test.ts` (verbatim ports of Calculator12CTests / Calculator12CProgramTests).
-   - 52 ported tests (43+9) pass.
-4. [x] `web/src/sn12c/{layout.ts,main.ts}` + `web/sn12c/index.html`; vite.config.ts entry; landing card. Check: browser `100 ENTER 5 %` → 5.00; `360 n 8.5 g i 100000 PV PMT` → -768.91.
-   - sn12c page built; browser: 100 ENTER 5 % = 5.00; mortgage OK; landing card live.
-5. [x] `web/src/engineSci/*.ts` (engine, complex/matrix, program/SOLVE/∫) with `SciVariant` ('10C'|'11C'|'15C'). Check: `sci.test.ts` = port of CalculatorSciTests.swift.
-   - engineSci/{types,layout,complex,extended,calculator}.ts; 27 ported tests pass (all 27 Swift @Test).
-6. [x] Pages `sn15c`, `sn11c`, `sn10c` (`web/src/sn15c/…`, `web/sn15c/index.html`, …) sharing `shared/voyager.ts`; vite entries; landing cards. Check: browser keystrokes per model.
-   - sciPage/mount.ts + sn15c/sn11c/sn10c mains+html, vite MODELS list, 3 landing cards; browser: 15C 2 ENTER 3 + =5, CMPLX on, SOLVE x²-2 = 1.4142; 10C/11C legends hidden.
-7. [x] Final: `npm test && npm run build`; verify each page from `dist`; README/DEPLOY mention; report.
-   - npm test: 137 pass; npm run build ok; README updated; report sent.
-
-## Status log
-All steps done.
-- Merged branch web-41 (KA-41 port, `web/src/engine41`, `web/ka41`) into web with the Voyager ports; both suites run under one `npm test`.
+1. [x] Rename dirs `web/sn16c … ka41` → `web/16c, 12c, 15c, 11c, 10c, 41` and `web/src/sn16c … ka41` → `src/p16c … p41`; fix script paths in each index.html; `vite.config.ts` MODELS list. Check: `npm run build`.
+   - dirs renamed (web/16c…41, src/p16c…p41, p16c.css/p41.css); vite MODELS updated.
+2. [x] `web/public/<old>/index.html` redirect pages (meta refresh to `../16c/` etc). Check: dist has them, precache lists them.
+   - redirect pages in web/public/{sn16c,sn12c,sn15c,sn11c,sn10c,ka41}/ (meta refresh); built and precached.
+3. [x] Names: titles, headings, landing cards, `public/manifest.webmanifest` ("Calculators"), `sciPage/mount.ts` `name`, `sn12c` host name, page notes, `window.*` debug globals, comments, README/DEPLOY, `public/sw.js` cache prefix.
+   - titles, landing, manifest ('Calculators'), sw cache prefix, README/DEPLOY, disclaimer wording, window.calc16c/calc12c/calc41 globals.
+4. [x] Storage keys: add `migrateKey` to `shared/storage.ts`; call it in each page main and `p41/model.ts` before reading.
+   - migrateKeys in storage.ts; old sn*/ka41 keys moved to 16c./12c./15c./11c./10c./41. on first load.
+5. [x] Art: `shared/face.ts` `createFace`: drop the badge roundel and nameplate, keep a plain model plate; `face.css`/`voyager.css`/`ka41.css`; `p41/main.ts` badge; `landing.ts` previews.
+   - badge roundel and nameplate removed; plain model plate stays; 41 face and landing previews updated.
+6. [x] Verify: tests, build, grep, browser (16C, 12C, 41, landing); final URL list in report.
+   - 211 tests + build pass; checked 16C, 12C, 41, landing and the /sn16c/ redirect.

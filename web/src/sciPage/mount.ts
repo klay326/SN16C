@@ -4,7 +4,7 @@ import { idFor, KEYS_SCI, visibleLegends } from '../engineSci/layout'
 import { VARIANT_BADGE, type SciAction, type SciVariant } from '../engineSci/types'
 import type { KeySpec } from '../shared/keypad'
 import { createRowsPanel, formatNumber } from '../shared/panel'
-import { loadJSON, removeKey } from '../shared/storage'
+import { loadJSON, migrateKeys, removeKey } from '../shared/storage'
 import { mountVoyager, type VoyagerHost } from '../shared/voyager'
 
 const TAGLINE: Record<SciVariant, string> = { c10: 'SCIENTIFIC', c11: 'ADVANCED SCIENTIFIC', c15: 'ADVANCED SCIENTIFIC' }
@@ -36,6 +36,7 @@ function describeLevel(calc: CalculatorSci, re: number, slot: { im: number; matr
 }
 
 export function mountSciPage(variant: SciVariant, id: string): void {
+  migrateKeys(`sn${id}.`, `${id}.`)
   const storageKey = `${id}.state.v1`
   const restore = (): CalculatorSci => {
     const saved = loadJSON<Record<string, unknown>>(storageKey)
@@ -65,7 +66,7 @@ export function mountSciPage(variant: SciVariant, id: string): void {
   })
 
   const panel = createRowsPanel('Stack', ['T', 'Z', 'Y', 'X', 'LSTx'])
-  const name = `SN-${VARIANT_BADGE[variant]}`
+  const name = VARIANT_BADGE[variant]
 
   const host: VoyagerHost<string> = {
     name,

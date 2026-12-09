@@ -5,7 +5,7 @@ Target host: `elitedesk800g2` (10.0.30.17), over SSH. Nothing has been deployed 
 ## On elitedesk800g2 (first deploy)
 
 ```bash
-git clone <repo-url> sn16c && cd sn16c && git switch web   # or copy the repo over
+git clone <repo-url> calculators && cd calculators && git switch web   # or copy the repo over
 PORT=8080 docker compose -f web/compose.yaml up -d --build
 curl -I http://10.0.30.17:8080/sw.js    # expect Cache-Control: no-cache
 ```
@@ -54,5 +54,5 @@ The site uses only relative URLs, so it can also live under a sub-path (`https:/
 ## Checks
 
 - `curl -I http://host:8080/sw.js` shows `Cache-Control: no-cache`.
-- Open `/sn16c/`, press `B E E F C A F E` after setting a 32-bit word (`2 0 f STO`) and see `bEEFCAFE h`.
+- Open `/16c/`, press `B E E F C A F E` after setting a 32-bit word (`2 0 f STO`) and see `bEEFCAFE h`.
 - In browser dev tools, Application → Service Workers shows an active worker (HTTPS/localhost only).
