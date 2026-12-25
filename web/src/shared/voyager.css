@@ -103,3 +103,16 @@ sub { font-size: 0.72em; line-height: 0; vertical-align: -0.16em; }
   body { padding-left: 8px; padding-right: 8px; }
   .stack { flex-basis: 100%; }
 }
+
+/* ---- Zoom view (shared/zoom.ts). ---- */
+.toggle.zoom-open, .toggle.zoom-close { display: none; }
+@media (pointer: coarse), (max-width: 700px) { .toggle.zoom-open { display: inline-block; } }
+body.zoomed { overflow: hidden; }
+body.zoomed::before { content: ''; position: fixed; inset: 0; z-index: 9; background: var(--page); }
+/* 1.427 is the case's width over its height. */
+body.zoomed .fit { position: fixed; z-index: 10; top: 50%; left: 50%; width: min(100vw, calc(100dvh * 1.427)); transform: translate(-50%, -50%); }
+@media (orientation: portrait) {
+  body.zoomed .fit { width: min(100dvh, calc(100vw * 1.427)); transform: translate(-50%, -50%) rotate(90deg); }
+}
+body.zoomed .toggle.zoom-close { display: block; position: fixed; z-index: 11; top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 10px); min-width: 44px; min-height: 44px; }
+.case { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

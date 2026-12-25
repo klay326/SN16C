@@ -4,6 +4,7 @@ import { createKeypad } from '../shared/keypad'
 import { createLcd } from '../shared/lcd'
 import { registerServiceWorker } from '../shared/pwa'
 import { loadJSON, migrateKeys, removeKey, saveJSON } from '../shared/storage'
+import { addZoom } from '../shared/zoom'
 import { GROUPS, KEYBOARD, KEYS } from './layout'
 import { createStackPanel } from './stack'
 import './p16c.css'
@@ -63,6 +64,7 @@ resetButton.type = 'button'
 resetButton.className = 'toggle'
 resetButton.textContent = 'Reset'
 toolbar.append(back, stackButton, resetButton)
+addZoom(toolbar)
 
 const note = document.createElement('p')
 note.className = 'note'

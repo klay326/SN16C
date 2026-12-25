@@ -6,6 +6,7 @@ import { createKeypad, type KeyGroup, type KeySpec } from './keypad'
 import { createLcd, type Annunciator, type LcdCell } from './lcd'
 import { registerServiceWorker } from './pwa'
 import { saveJSON } from './storage'
+import { addZoom } from './zoom'
 import './voyager.css'
 
 export interface VoyagerDisplay {
@@ -87,6 +88,7 @@ export function mountVoyager<K extends string>(host: VoyagerHost<K>, root = '../
   resetButton.className = 'toggle'
   resetButton.textContent = 'Reset'
   toolbar.appendChild(resetButton)
+  addZoom(toolbar)
 
   const note = document.createElement('p')
   note.className = 'note'
