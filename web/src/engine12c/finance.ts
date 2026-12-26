@@ -11,12 +11,15 @@ const finite = (x: number): number | null => (Number.isFinite(x) ? x : null)
 const negative = (x: number): boolean => x < 0 || Object.is(x, -0)
 
 /** Solves for one TVM register given the other four; null is the machine's "Error 5". */
-export function solveTvm(target: TvmTarget, n: number, i: number, pv: number, pmt: number, fv: number, begin: boolean): number | null {
+export function solveTvm(target: TvmTarget, n: number, i: number, pv: number, pmt: number, fv: number, begin: boolean, compoundOdd = false): number | null {
   const s = begin ? 1.0 : 0.0
   const r = i / 100
+  // A fractional n is an odd period before the first payment period.
+  const whole = Math.trunc(n)
+  const odd = oddFactor(r, n - whole, compoundOdd)
   switch (target) {
     case 'i':
-      return solveRate(n, pv, pmt, fv, s)
+      return solveRate(n, pv, pmt, fv, s, compoundOdd)
     case 'n': {
       if (r === 0) {
         if (pmt === 0) return null
@@ -28,39 +31,46 @@ export function solveTvm(target: TvmTarget, n: number, i: number, pv: number, pm
       return finite(Math.log(ratio) / Math.log(1 + r))
     }
     case 'pv': {
-      if (r === 0) return finite(-(fv + pmt * n))
-      const g = Math.pow(1 + r, -n)
-      return finite(-(fv * g + (pmt * (1 + r * s) * (1 - g)) / r))
+      if (r === 0) return finite(-(fv + pmt * whole))
+      const g = Math.pow(1 + r, -whole)
+      return finite(-(fv * g + (pmt * (1 + r * s) * (1 - g)) / r) / odd)
     }
     case 'fv': {
-      if (r === 0) return finite(-(pv + pmt * n))
-      const g = Math.pow(1 + r, -n)
-      return finite(-(pv + (pmt * (1 + r * s) * (1 - g)) / r) / g)
+      if (r === 0) return finite(-(pv + pmt * whole))
+      const g = Math.pow(1 + r, -whole)
+      return finite(-(pv * odd + (pmt * (1 + r * s) * (1 - g)) / r) / g)
     }
     case 'pmt': {
       if (r === 0) {
-        if (n === 0) return null
-        return finite(-(pv + fv) / n)
+        if (whole === 0) return null
+        return finite(-(pv + fv) / whole)
       }
-      const g = Math.pow(1 + r, -n)
+      const g = Math.pow(1 + r, -whole)
       const annuity = ((1 + r * s) * (1 - g)) / r
       if (annuity === 0) return null
-      return finite(-(pv + fv * g) / annuity)
+      return finite(-(pv * odd + fv * g) / annuity)
     }
   }
 }
 
 /** The equation of value as a function of the rate (a fraction), zero at the answer. */
-function balance(r: number, n: number, pv: number, pmt: number, fv: number, s: number): number {
-  if (Math.abs(r) < 1e-12) return pv + pmt * n + fv
-  const g = Math.pow(1 + r, -n)
-  return pv + (pmt * (1 + r * s) * (1 - g)) / r + fv * g
+function balance(r: number, n: number, pv: number, pmt: number, fv: number, s: number, compoundOdd: boolean): number {
+  const whole = Math.trunc(n)
+  if (Math.abs(r) < 1e-12) return pv + pmt * whole + fv
+  const g = Math.pow(1 + r, -whole)
+  return pv * oddFactor(r, n - whole, compoundOdd) + (pmt * (1 + r * s) * (1 - g)) / r + fv * g
+}
+
+/** How PV grows over an odd period of `frac` of a payment period. */
+function oddFactor(r: number, frac: number, compound: boolean): number {
+  if (frac === 0) return 1
+  return compound ? Math.pow(1 + r, frac) : 1 + r * frac
 }
 
 /** Finds the root nearest zero: scan outwards for a sign change, then bisect. */
-function solveRate(n: number, pv: number, pmt: number, fv: number, s: number): number | null {
+function solveRate(n: number, pv: number, pmt: number, fv: number, s: number, compoundOdd: boolean): number | null {
   if (!(n > 0)) return null
-  const f = (r: number) => balance(r, n, pv, pmt, fv, s)
+  const f = (r: number) => balance(r, n, pv, pmt, fv, s, compoundOdd)
   const grid: number[] = [0]
   let step = 1e-7
   while (step < 1000) {
@@ -127,7 +137,9 @@ export function npv(cf0: number, flows: CashFlow[], i: number): number {
       total += flow.amount / Math.pow(1 + r, t)
     }
   }
-  return total
+  // Binary rounding can leave a trace where the ten-digit machine gets exactly zero.
+  const largest = Math.max(Math.abs(cf0), ...flows.map((f) => Math.abs(f.amount)))
+  return Math.abs(total) <= largest * 1e-12 ? 0 : total
 }
 
 /** Internal rate of return in percent, or null if there is none. */

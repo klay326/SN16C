@@ -93,6 +93,9 @@ struct Calculator12C: Codable, Equatable {
     var flows: [Flow] = []
     /// Payments already amortized in the current schedule (needed for BEGIN mode).
     var amortized = 0
+    /// Optional so that states saved by earlier versions still load.
+    var finStored: Bool?
+    var compoundOdd: Bool?
 
     // Keyboard state
     var fix = 2
@@ -161,8 +164,11 @@ struct Calculator12C: Codable, Equatable {
         }
         let p = prefix
         prefix = .none
+        // Whether a value was just stored in a financial register.
+        let stored = finStored == true
+        finStored = false
         switch p {
-        case .none: return unshifted(key)
+        case .none: return unshifted(key, stored: stored)
         case .f: return shiftedF(key)
         case .g: return shiftedG(key)
         }
@@ -171,6 +177,7 @@ struct Calculator12C: Codable, Equatable {
     private mutating func fail(_ code: Int) {
         error = code
         entry = nil
+        finStored = false
     }
 
     // MARK: Stack helpers
@@ -219,7 +226,7 @@ struct Calculator12C: Codable, Equatable {
 
     // MARK: Unshifted
 
-    private mutating func unshifted(_ key: Key12) -> Bool {
+    private mutating func unshifted(_ key: Key12, stored: Bool) -> Bool {
         if let d = key.digit { keyDigit(d); return true }
         switch key {
         case .dot:
@@ -280,7 +287,7 @@ struct Calculator12C: Codable, Equatable {
             endEntry()
             memory = Memory(store: false)
         case .n, .i, .pv, .pmt, .fv:
-            return financial(key)
+            return financial(key, stored: stored)
         case .sigma:
             return sigmaPlus(sign: 1)
         default:
@@ -360,6 +367,11 @@ struct Calculator12C: Codable, Equatable {
             guard m.store, m.op == nil, !m.dot else { memory = nil; return false }
             m.op = [Key12.add: "+", .subtract: "-", .multiply: "*", .divide: "/"][key]
             memory = m
+        case .eex:
+            guard m.store, m.op == nil, !m.dot else { memory = nil; return false }
+            memory = nil
+            compoundOdd = !(compoundOdd == true)
+            return true
         default:
             memory = nil
             return false
@@ -406,26 +418,29 @@ struct Calculator12C: Codable, Equatable {
         }
     }
 
-    /// A financial key stores a number just keyed in, and otherwise computes its register.
-    private mutating func financial(_ key: Key12) -> Bool {
-        if entry != nil {
+    /// A financial key computes its register if a value was just stored, and otherwise stores X.
+    private mutating func financial(_ key: Key12, stored: Bool) -> Bool {
+        if entry != nil || !stored {
             endEntry()
             setRegister(key, x)
             liftEnabled = true
             amortized = 0
+            finStored = true
             return true
         }
         let target: Finance12C.Target = [Key12.n: .n, .i: .i, .pv: .pv, .pmt: .pmt, .fv: .fv][key]!
         guard var result = Finance12C.solve(
-            target, n: n, i: i, pv: pv, pmt: pmt, fv: fv, begin: begin)
+            target, n: n, i: i, pv: pv, pmt: pmt, fv: fv, begin: begin,
+            compoundOdd: compoundOdd == true)
         else { fail(5); return false }
         result = Num12.round10(result)
         if target == .n {
-            // A fractional number of periods is rounded up to the next whole one.
-            result = result.rounded(.up)
+            // Periods are rounded up to a whole number, or down if the fraction is under 0.005.
+            result = result - result.rounded(.down) < 0.005 ? result.rounded(.down) : result.rounded(.up)
         }
         guard setX(result) else { return false }
         setRegister(key, x)
+        finStored = true
         return true
     }
 
@@ -469,24 +484,24 @@ struct Calculator12C: Codable, Equatable {
         return true
     }
 
-    private mutating func linearEstimate() -> Bool {
+    private mutating func linearEstimate(ofX: Bool = false) -> Bool {
         endEntry()
         let c = statN
         let sxx = c * registers[3] - registers[2] * registers[2]
         let syy = c * registers[5] - registers[4] * registers[4]
         let sxy = c * registers[6] - registers[2] * registers[4]
-        guard c >= 2, sxx != 0 else { fail(2); return false }
+        guard c >= 2, sxx != 0, !(ofX && sxy == 0) else { fail(2); return false }
         let slope = sxy / sxx
         let intercept = (registers[4] - slope * registers[2]) / c
         let r = syy == 0 ? 0 : sxy / (sxx * syy).squareRoot()
-        setPair(x: intercept + slope * x, y: r)
+        setPair(x: ofX ? (x - intercept) / slope : intercept + slope * x, y: r)
         return true
     }
 
     private mutating func weightedMean() -> Bool {
-        guard registers[4] != 0 else { fail(2); return false }
+        guard registers[2] != 0 else { fail(2); return false }
         let old = x
-        guard setX(registers[6] / registers[4]) else { return false }
+        guard setX(registers[6] / registers[2]) else { return false }
         lastX = old
         return true
     }
@@ -502,11 +517,13 @@ struct Calculator12C: Codable, Equatable {
         case .n: return amortize()
         case .pv:
             guard setX(Finance12C.npv(cf0: cashFlow0, flows: flowPairs, i: i)) else { return false }
+            pv = x
         case .pmt:
             guard setX(Num12.roundToDecimals(x, fix)) else { return false }
         case .fv:
             guard let r = Finance12C.irr(cf0: cashFlow0, flows: flowPairs) else { fail(7); return false }
             guard setX(r) else { return false }
+            i = x
         case .i: return simpleInterest()
         case .yx: return bond(price: true)
         case .recip: return bond(price: false)
@@ -544,14 +561,19 @@ struct Calculator12C: Codable, Equatable {
         case .n:  // 12×
             n = Num12.round10(x * 12)
             guard setX(n) else { return false }
+            finStored = true
         case .i:  // 12÷
             i = Num12.round10(x / 12)
             guard setX(i) else { return false }
+            finStored = true
         case .pv:  // CF0
             cashFlow0 = x
+            flows = []
+            n = 0
             liftEnabled = true
         case .pmt:  // CFj
             flows.append(Flow(amount: x, count: 1))
+            n = Double(flows.count)
             liftEnabled = true
         case .fv:  // Nj
             guard !flows.isEmpty, x >= 1, x == x.rounded(), x < 1000 else { fail(7); return false }
@@ -575,6 +597,7 @@ struct Calculator12C: Codable, Equatable {
             }
         case .d0: return mean()
         case .dot: return standardDeviation()
+        case .d1: return linearEstimate(ofX: true)
         case .d2: return linearEstimate()
         case .d6: return weightedMean()
         case .sigma: return sigmaPlus(sign: -1)
@@ -610,6 +633,7 @@ struct Calculator12C: Codable, Equatable {
             balance += part
         }
         amortized += count
+        n = Num12.round10(n + Double(count))
         pv = Num12.round10(balance)
         t = z
         z = Double(count)
@@ -798,14 +822,15 @@ struct Calculator12C: Codable, Equatable {
         return true
     }
 
-    /// f INT: simple interest on PV for n days at i percent. X is the 360-day-year
-    /// figure, Y the 365-day-year figure.
+    /// f INT: simple interest on PV for n days at i percent.
     private mutating func simpleInterest() -> Bool {
         let i360 = -pv * i * n / 36_000
         let i365 = -pv * i * n / 36_500
         guard !Num12.overflows(i360) else { fail(0); return false }
-        t = z; z = y
-        y = Num12.round10(i365)
+        // X: 360-day interest; Y: the principal, so + gives the total; Z: 365-day interest.
+        t = y
+        z = Num12.round10(i365)
+        y = -pv
         x = Num12.round10(i360)
         liftEnabled = true
         return true
@@ -835,6 +860,7 @@ extension Calculator12C {
         lcd.f = prefix == .f
         lcd.g = prefix == .g
         lcd.prgm = programMode
+        lcd.carry = compoundOdd == true  // the "C" indicator
         if let error {
             for (k, c) in Array("Error ").enumerated() { lcd.cells[2 + k].char = c }
             lcd.cells[8].char = Character(String(error))
@@ -939,7 +965,8 @@ extension Calculator12C {
         var lcd = base
         if v < 0 { lcd.cells[0].char = "-" }
         let (integer, fraction) = Num12.fixedDigits(v, places: fix)
-        if integer.count + fraction.count <= 10 {
+        let vanishes = v != 0 && !(integer + fraction).contains { $0 != "0" }
+        if !vanishes && integer.count + fraction.count <= 10 {
             place(integer: integer, fraction: fix > 0 ? fraction : "", last: 10, into: &lcd)
             // FIX 0 still shows the decimal point.
             if fix == 0 { lcd.cells[10].dot = true }

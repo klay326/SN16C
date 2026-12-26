@@ -69,7 +69,7 @@ struct Calculator12CTests {
     @Test func displayRoundsHalfUpInDecimal() {
         #expect(calc("2.675 ENTER").displayText == "2.68")
         #expect(calc("2.675 CHS ENTER").displayText == "-2.68")
-        #expect(calc("0.001 ENTER").displayText == "0.00")
+        #expect(calc("0.001 ENTER").displayText == "1.000000-03")
     }
 
     @Test func entryShowsKeyedDigits() {
@@ -85,7 +85,7 @@ struct Calculator12CTests {
     @Test func largeNumbersUseScientificNotation() {
         let c = calc("1 EEX 12 ENTER")
         #expect(c.displayText == "1.000000 12")
-        #expect(calc("1 EEX 5 CHS ENTER").displayText == "0.00")
+        #expect(calc("1 EEX 5 CHS ENTER").displayText == "1.000000-05")
     }
 
     // MARK: Stack
@@ -415,7 +415,8 @@ struct Calculator12CTests {
     @Test func simpleInterest() {
         let c = calc("60 n 7 i 450 CHS PV f i")
         #expect(close(c.x, 5.25))
-        #expect(close(c.y, 5.178082192))
+        #expect(c.y == 450)
+        #expect(close(c.z, 5.178082192))
     }
 
     // MARK: Prefix and power
@@ -442,5 +443,61 @@ struct Calculator12CTests {
         let c = calc("360 n 8.5 g i 100000 PV PMT 42 STO 3 0 g PV 5 g PMT")
         let data = try JSONEncoder().encode(c)
         #expect(try JSONDecoder().decode(Calculator12C.self, from: data) == c)
+    }
+
+    // MARK: - Examples and rules from the HP 12C user's guide
+
+    @Test func storesACalculatedValueInAFinancialRegister() {
+        #expect(calc("100000 ENTER 2 / PV").pv == 50000)
+        #expect(calc("30 ENTER 12 * n").n == 360)
+        var c = calc("8.5 ENTER 12 / i 360 n 100000 PV PMT")
+        #expect(c.displayText == "-768.91")
+        run("RCL PV FV", on: &c)  // a recalled value is stored, not computed
+        #expect(c.fv == 100000)
+    }
+
+    @Test func weightedMeanExample() {
+        #expect(calc("1.16 ENTER 15 S+ 1.24 ENTER 7 S+ 1.2 ENTER 10 S+ 1.18 ENTER 17 S+ g 6").displayText == "1.19")
+    }
+
+    @Test func simpleInterestLeavesThePrincipalInY() {
+        var c = calc("60 n 7 i 450 CHS PV f i")
+        #expect(c.displayText == "5.25")
+        run("+", on: &c)
+        #expect(c.displayText == "455.25")
+        var d = calc("60 n 7 i 450 CHS PV f i R x<>y")
+        #expect(d.displayText == "5.18")
+        run("+", on: &d)
+        #expect(d.displayText == "455.18")
+    }
+
+    @Test func treasuryBondUsesActualDays() {
+        var c = calc("8.25 i 6.75 PMT 4.282004 ENTER 6.042018 f yx")
+        #expect(c.displayText == "87.62")
+        run("+", on: &c)
+        #expect(c.displayText == "90.31")
+    }
+
+    @Test func oddPeriod() {
+        let c = calc("STO EEX 16 ENTER 30 / 36 + n 15 g i 4500 PV PMT")
+        #expect(c.compoundOdd == true)
+        #expect(c.displayText == "-157.03")
+    }
+
+    @Test func keepsTheFinancialRegistersUpToDate() {
+        #expect(calc("360 n 8.5 g i 100000 PV PMT 0 n 12 f n RCL n").x == 12)
+        #expect(calc("100 CHS g PV 121 g PMT 10 i f PV").pv == 10)
+        #expect(calc("100 CHS g PV 110 g PMT f FV").i == 10)
+        let c = calc("100 CHS g PV 500 g PMT 1000 CHS g PV 1100 g PMT 10 i f PV")
+        #expect(c.x == 0 && c.n == 1)
+    }
+
+    @Test func roundsNDownUnderTheThreshold() {
+        #expect(calc("8.5 g i 100000 PV 768.91348 CHS PMT n").x == 360)
+        #expect(calc("8.5 g i 100000 PV 768.91 CHS PMT n").x == 361)
+    }
+
+    @Test func estimatesXFromY() {
+        #expect(calc("2 ENTER 1 S+ 4 ENTER 2 S+ 10 g 1").x == 5)
     }
 }

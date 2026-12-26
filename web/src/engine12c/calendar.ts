@@ -77,24 +77,32 @@ function addMonths(d: DateParts, months: number): DateParts {
   return { year: y, month: m, day: Math.min(d.day, daysInMonth(y, m)) }
 }
 
-/** Price per 100 of face (semi-annual coupons, 30/360, redeemed at par) and accrued interest. */
+/** The coupon date `halves` half-years before maturity (month ends stay month ends). */
+function couponDate(maturity: DateParts, halves: number): DateParts {
+  const d = addMonths(maturity, -6 * halves)
+  if (maturity.day === daysInMonth(maturity.year, maturity.month)) d.day = daysInMonth(d.year, d.month)
+  return d
+}
+
+/** Price per 100 of face (semi-annual coupons, actual/actual, redeemed at par) and accrued interest. */
 export function bondPrice(settlement: DateParts, maturity: DateParts, yld: number, coupon: number): { price: number; accrued: number } | null {
   if (!(days(settlement) < days(maturity))) return null
-  let k = 0
+  let n = 0
   let last = maturity
   while (days(last) > days(settlement)) {
-    k += 1
-    last = addMonths(maturity, -6 * k)
+    n += 1
+    last = couponDate(maturity, n)
   }
-  const n = k
-  const accruedDays = days360(last, settlement)
-  const e = 180.0
+  const e = days(couponDate(maturity, n - 1)) - days(last)
+  const accruedDays = days(settlement) - days(last)
   const fraction = (e - accruedDays) / e
   const r = yld / 200
   const cp = coupon / 2
+  const accrued = (cp * accruedDays) / e
+  // In the last coupon period the discounting is simple.
+  if (n === 1) return { price: (100 + cp) / (1 + fraction * r) - accrued, accrued }
   let p = 100 / Math.pow(1 + r, n - 1 + fraction)
   for (let j = 1; j <= n; j++) p += cp / Math.pow(1 + r, j - 1 + fraction)
-  const accrued = (cp * accruedDays) / e
   return { price: p - accrued, accrued }
 }
 

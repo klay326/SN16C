@@ -17,13 +17,17 @@ enum Finance12C {
     /// Solves for one TVM register given the other four. `nil` means no solution
     /// (the machine's "Error 5").
     static func solve(
-        _ target: Target, n: Double, i: Double, pv: Double, pmt: Double, fv: Double, begin: Bool
+        _ target: Target, n: Double, i: Double, pv: Double, pmt: Double, fv: Double, begin: Bool,
+        compoundOdd: Bool = false
     ) -> Double? {
         let s = begin ? 1.0 : 0.0
         let r = i / 100
+        // A fractional n is an odd period before the first payment period.
+        let whole = n.rounded(.towardZero)
+        let odd = oddFactor(r, n - whole, compound: compoundOdd)
         switch target {
         case .i:
-            return solveRate(n: n, pv: pv, pmt: pmt, fv: fv, s: s)
+            return solveRate(n: n, pv: pv, pmt: pmt, fv: fv, s: s, compoundOdd: compoundOdd)
         case .n:
             if r == 0 {
                 guard pmt != 0 else { return nil }
@@ -34,38 +38,47 @@ enum Finance12C {
             guard ratio > 0, 1 + r > 0, 1 + r != 1 else { return nil }
             return finite(log(ratio) / log(1 + r))
         case .pv:
-            if r == 0 { return finite(-(fv + pmt * n)) }
-            let g = pow(1 + r, -n)
-            return finite(-(fv * g + pmt * (1 + r * s) * (1 - g) / r))
+            if r == 0 { return finite(-(fv + pmt * whole)) }
+            let g = pow(1 + r, -whole)
+            return finite(-(fv * g + pmt * (1 + r * s) * (1 - g) / r) / odd)
         case .fv:
-            if r == 0 { return finite(-(pv + pmt * n)) }
-            let g = pow(1 + r, -n)
-            return finite(-(pv + pmt * (1 + r * s) * (1 - g) / r) / g)
+            if r == 0 { return finite(-(pv + pmt * whole)) }
+            let g = pow(1 + r, -whole)
+            return finite(-(pv * odd + pmt * (1 + r * s) * (1 - g) / r) / g)
         case .pmt:
             if r == 0 {
-                guard n != 0 else { return nil }
-                return finite(-(pv + fv) / n)
+                guard whole != 0 else { return nil }
+                return finite(-(pv + fv) / whole)
             }
-            let g = pow(1 + r, -n)
+            let g = pow(1 + r, -whole)
             let annuity = (1 + r * s) * (1 - g) / r
             guard annuity != 0 else { return nil }
-            return finite(-(pv + fv * g) / annuity)
+            return finite(-(pv * odd + fv * g) / annuity)
         }
     }
 
     private static func finite(_ x: Double) -> Double? { x.isFinite ? x : nil }
 
     /// The equation of value as a function of the rate (a fraction), zero at the answer.
-    private static func balance(_ r: Double, n: Double, pv: Double, pmt: Double, fv: Double, s: Double) -> Double {
-        if abs(r) < 1e-12 { return pv + pmt * n + fv }
-        let g = pow(1 + r, -n)
-        return pv + pmt * (1 + r * s) * (1 - g) / r + fv * g
+    private static func balance(
+        _ r: Double, n: Double, pv: Double, pmt: Double, fv: Double, s: Double, compoundOdd: Bool
+    ) -> Double {
+        let whole = n.rounded(.towardZero)
+        if abs(r) < 1e-12 { return pv + pmt * whole + fv }
+        let g = pow(1 + r, -whole)
+        return pv * oddFactor(r, n - whole, compound: compoundOdd) + pmt * (1 + r * s) * (1 - g) / r + fv * g
+    }
+
+    /// How PV grows over an odd period of `frac` of a payment period.
+    private static func oddFactor(_ r: Double, _ frac: Double, compound: Bool) -> Double {
+        if frac == 0 { return 1 }
+        return compound ? pow(1 + r, frac) : 1 + r * frac
     }
 
     /// Finds the root nearest zero: scan outwards for a sign change, then bisect.
-    private static func solveRate(n: Double, pv: Double, pmt: Double, fv: Double, s: Double) -> Double? {
+    private static func solveRate(n: Double, pv: Double, pmt: Double, fv: Double, s: Double, compoundOdd: Bool) -> Double? {
         guard n > 0 else { return nil }
-        func f(_ r: Double) -> Double { balance(r, n: n, pv: pv, pmt: pmt, fv: fv, s: s) }
+        func f(_ r: Double) -> Double { balance(r, n: n, pv: pv, pmt: pmt, fv: fv, s: s, compoundOdd: compoundOdd) }
         // Candidate rates in order of distance from zero: ±1e-9 … 1000 (geometric), plus -0.999.
         var grid: [Double] = [0]
         var step = 1e-7
@@ -119,7 +132,9 @@ enum Finance12C {
                 total += flow.amount / pow(1 + r, Double(t))
             }
         }
-        return total
+        // Binary rounding can leave a trace where the ten-digit machine gets exactly zero.
+        let largest = flows.reduce(abs(cf0)) { max($0, abs($1.amount)) }
+        return abs(total) <= largest * 1e-12 ? 0 : total
     }
 
     /// Internal rate of return in percent, or `nil` if there is none.

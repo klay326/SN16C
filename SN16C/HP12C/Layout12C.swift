@@ -76,7 +76,7 @@ enum Layout12C {
         Key12Spec(.swap, "{x}≷{y}", f: "FIN", g: "{x}≤{y}", row: 2, col: 3),
         Key12Spec(.clx, "CL{x}", f: "REG", g: "{x}=0", row: 2, col: 4),
         Key12Spec(.enter, "ENTER", f: "PREFIX", g: "LST{x}", row: 2, col: 5),
-        Key12Spec(.d1, "1", row: 2, col: 6),
+        Key12Spec(.d1, "1", g: "{x̂},r", row: 2, col: 6),
         Key12Spec(.d2, "2", g: "{ŷ},r", row: 2, col: 7),
         Key12Spec(.d3, "3", g: "n!", row: 2, col: 8),
         Key12Spec(.subtract, "−", row: 2, col: 9),

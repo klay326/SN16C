@@ -1,27 +1,32 @@
 # HANDOFF
 
 ## Goal
-Make the wide web calculators (16C, 12C, 15C, 11C, 10C) easier to use on a phone with a full-screen "Zoom" view.
+Make the 12C behave like the HP 12C user's guide, in both the web engine and the Mac app.
 
-## Context
-- Worktree `/Users/kladams/projects/SN16C-12c`, branch `web`; site in `web/` (Vite + TS).
-- Face: `web/src/shared/face.ts` (`createFace` returns a `.fit` element), styles `web/src/shared/voyager.css`.
-- Toolbars: `web/src/p16c/main.ts` (16C) and `web/src/shared/voyager.ts` (`mountVoyager`, the other four).
-- The 41 (`web/src/p41`) is portrait-shaped: no Zoom button, only the touch-callout fix.
-- Live at https://calc.klayshomelab.com/ . Do not commit, push or deploy without the user's yes.
+## Where
+- Worktree `/Users/kladams/projects/SN16C-12c`, branch `web`. Do not commit, push or deploy without the user's yes.
+- Web (done, use as the reference): `web/src/engine12c/{calculator,finance,calendar}.ts`, `web/src/p12c/main.ts`.
+- Mac: `SN16C/HP12C/{Engine12C,Finance12C,Calendar12C}.swift`, annunciators in the 12C view.
+- New saved fields `finStored`, `compoundOdd` must be optional on load (Swift `Bool?`).
+
+## Required behaviour (same on both)
+- A. n/i/PV/PMT/FV computes only if a value was just stored (key, 12x, 12÷); otherwise stores X.
+- B. `g 6` weighted mean = R6 / R2.
+- C. `f INT`: X = 360-day interest, Y = -PV, Z = 365-day interest, T = old Y.
+- D. Bonds: actual/actual, semiannual, end-of-month; last period uses simple discounting.
+- E. AMORT adds x to n. NPV stores into PV, IRR into i. `g CF0` clears flows, n = 0; `g CFj` sets n = count.
+- F. Solving n: round down if fraction < 0.005, else up.
+- G. Nonzero result showing as all zeros in FIX switches to scientific notation.
+- H. `g 1` = x-hat. `STO EEX` toggles compound odd period ("C"). Non-integer n: PV*(1+i*frac) or PV*(1+i)^frac.
+- NPV within 1e-12 of the largest flow is 0.
 
 ## Steps
-- [x] 1. New `web/src/shared/zoom.ts`: `export function addZoom(toolbar: HTMLElement): void` adds a "Zoom" toolbar button that toggles `body.zoomed`, plus a fixed close button; Escape closes. Check: build passes.
-- [x] 2. `voyager.css`: `body.zoomed .fit` is fixed and centred, fills the screen, rotated 90deg in portrait; Zoom button shown only on touch or narrow screens. Check: at 375x812 the case is about 535x375 on screen.
-- [x] 3. Call `addZoom(toolbar)` in `p16c/main.ts` and `shared/voyager.ts`. Check: button on all five pages.
-- [x] 4. Add `-webkit-touch-callout: none` to `.case` (voyager.css) and `.case.case41` (p41.css).
-- [x] 5. Check in a browser at 375x812 and 812x375: a key pressed in zoom view changes the display.
+- [x] 1. Web: done; guide examples added to `calculator.test.ts`, 219 tests and build pass.
+- [x] 2. Mac: done; same guide examples in Calculator12CTests.swift, 138 tests pass.
+- [x] 3. Both suites pass (web 219). Nothing committed or deployed; wait for the user.
 
-## Test command
+## Test commands
 ```
 cd /Users/kladams/projects/SN16C-12c/web && npm test && npm run build
+cd /Users/kladams/projects/SN16C-12c && xcodebuild -project SN16C.xcodeproj -scheme SN16C -derivedDataPath build-15c CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" test
 ```
-
-## Progress log
-- Steps 1-5 done: added `shared/zoom.ts`, zoom CSS, button on all five wide pages, touch-callout fix. 211 tests and build pass; checked at 375x812 and 812x375 in a local preview (not on a real phone).
-- Next: deploy/commit only if the user says so.

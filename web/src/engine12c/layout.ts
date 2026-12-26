@@ -47,7 +47,7 @@ export const KEYS_12C: Key12Spec[] = [
   k('swap', '{x}≷{y}', 2, 3, 'FIN', '{x}≤{y}'),
   k('clx', 'CL{x}', 2, 4, 'REG', '{x}=0'),
   k('enter', 'ENTER', 2, 5, 'PREFIX', 'LST{x}'),
-  k('d1', '1', 2, 6),
+  k('d1', '1', 2, 6, undefined, '{x̂},r'),
   k('d2', '2', 2, 7, undefined, '{ŷ},r'),
   k('d3', '3', 2, 8, undefined, 'n!'),
   k('subtract', '−', 2, 9),

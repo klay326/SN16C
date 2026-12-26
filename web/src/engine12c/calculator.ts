@@ -65,6 +65,10 @@ export class Calculator12C {
   flows: CashFlow[] = []
   /** Payments already amortized in the current schedule (needed for BEGIN mode). */
   amortized = 0
+  /** A value was just stored in a financial register, so the next financial key computes. */
+  finStored = false
+  /** The "C" indicator: compound rather than simple interest for an odd period. */
+  compoundOdd = false
 
   // Keyboard state
   fix = 2
@@ -102,6 +106,7 @@ export class Calculator12C {
       x: this.x, y: this.y, z: this.z, t: this.t, lastX: this.lastX, registers: this.registers,
       n: this.n, i: this.i, pv: this.pv, pmt: this.pmt, fv: this.fv, begin: this.begin,
       cashFlow0: this.cashFlow0, flows: this.flows, amortized: this.amortized,
+      finStored: this.finStored, compoundOdd: this.compoundOdd,
       fix: this.fix, prefix: this.prefix, memory: this.memory, entry: this.entry,
       liftEnabled: this.liftEnabled, error: this.error, isOn: this.isOn, dayFirst: this.dayFirst,
       dateWeekday: this.dateWeekday, program: this.program, pc: this.pc, programMode: this.programMode,
@@ -119,6 +124,8 @@ export class Calculator12C {
     c.cashFlow0 = num('cashFlow0')
     if (Array.isArray(raw.flows)) c.flows = (raw.flows as CashFlow[]).map((f) => ({ amount: Number(f.amount) || 0, count: Math.max(1, Number(f.count) || 1) }))
     c.amortized = num('amortized')
+    c.finStored = raw.finStored === true
+    c.compoundOdd = raw.compoundOdd === true
     c.fix = Math.min(9, Math.max(0, num('fix')))
     c.liftEnabled = raw.liftEnabled !== false
     c.isOn = raw.isOn !== false
@@ -182,8 +189,10 @@ export class Calculator12C {
     }
     const p = this.prefix
     this.prefix = 'none'
+    const stored = this.finStored
+    this.finStored = false
     switch (p) {
-      case 'none': return this.unshifted(key)
+      case 'none': return this.unshifted(key, stored)
       case 'f': return this.shiftedF(key)
       case 'g': return this.shiftedG(key)
     }
@@ -192,6 +201,7 @@ export class Calculator12C {
   private fail(code: number): void {
     this.error = code
     this.entry = null
+    this.finStored = false
   }
 
   // ---- Stack helpers
@@ -251,7 +261,7 @@ export class Calculator12C {
 
   // ---- Unshifted
 
-  private unshifted(key: Key12): boolean {
+  private unshifted(key: Key12, stored: boolean): boolean {
     const d = digitOf(key)
     if (d !== null) {
       this.keyDigit(d)
@@ -342,7 +352,7 @@ export class Calculator12C {
         this.memory = { store: false, op: null, dot: false }
         break
       case 'n': case 'i': case 'pv': case 'pmt': case 'fv':
-        return this.financial(key)
+        return this.financial(key, stored)
       case 'sigma':
         return this.sigmaPlus(1)
       default:
@@ -428,6 +438,11 @@ export class Calculator12C {
         this.memory = m
         return true
       }
+      case 'eex':
+        if (!(m.store && m.op === null && !m.dot)) break
+        this.memory = null
+        this.compoundOdd = !this.compoundOdd
+        return true
       default:
         break
     }
@@ -488,26 +503,28 @@ export class Calculator12C {
     }
   }
 
-  /** A financial key stores a number just keyed in, and otherwise computes its register. */
-  private financial(key: Key12): boolean {
-    if (this.entry) {
+  /** A financial key computes its register if a value was just stored, and otherwise stores X. */
+  private financial(key: Key12, stored: boolean): boolean {
+    if (this.entry || !stored) {
       this.endEntry()
       this.setRegister(key, this.x)
       this.liftEnabled = true
       this.amortized = 0
+      this.finStored = true
       return true
     }
     const target = key as TvmTarget
-    let result = solveTvm(target, this.n, this.i, this.pv, this.pmt, this.fv, this.begin)
+    let result = solveTvm(target, this.n, this.i, this.pv, this.pmt, this.fv, this.begin, this.compoundOdd)
     if (result === null) {
       this.fail(5)
       return false
     }
     result = round10(result)
-    // A fractional number of periods is rounded up to the next whole one.
-    if (target === 'n') result = Math.ceil(result)
+    // Periods are rounded up to a whole number, or down if the fraction is under 0.005.
+    if (target === 'n') result = result - Math.floor(result) < 0.005 ? Math.floor(result) : Math.ceil(result)
     if (!this.setX(result)) return false
     this.setRegister(key, this.x)
+    this.finStored = true
     return true
   }
 
@@ -563,31 +580,31 @@ export class Calculator12C {
     return true
   }
 
-  private linearEstimate(): boolean {
+  private linearEstimate(ofX = false): boolean {
     this.endEntry()
     const c = this.statN
     const r = this.registers
     const sxx = c * r[3]! - r[2]! * r[2]!
     const syy = c * r[5]! - r[4]! * r[4]!
     const sxy = c * r[6]! - r[2]! * r[4]!
-    if (!(c >= 2 && sxx !== 0)) {
+    if (!(c >= 2 && sxx !== 0) || (ofX && sxy === 0)) {
       this.fail(2)
       return false
     }
     const slope = sxy / sxx
     const intercept = (r[4]! - slope * r[2]!) / c
     const rr = syy === 0 ? 0 : sxy / Math.sqrt(sxx * syy)
-    this.setPair(intercept + slope * this.x, rr)
+    this.setPair(ofX ? (this.x - intercept) / slope : intercept + slope * this.x, rr)
     return true
   }
 
   private weightedMean(): boolean {
-    if (this.registers[4] === 0) {
+    if (this.registers[2] === 0) {
       this.fail(2)
       return false
     }
     const old = this.x
-    if (!this.setX(this.registers[6]! / this.registers[4]!)) return false
+    if (!this.setX(this.registers[6]! / this.registers[2]!)) return false
     this.lastX = old
     return true
   }
@@ -605,6 +622,7 @@ export class Calculator12C {
       case 'n': return this.amortize()
       case 'pv':
         if (!this.setX(npv(this.cashFlow0, this.flows, this.i))) return false
+        this.pv = this.x
         break
       case 'pmt':
         if (!this.setX(roundToDecimals(this.x, this.fix))) return false
@@ -616,6 +634,7 @@ export class Calculator12C {
           return false
         }
         if (!this.setX(r)) return false
+        this.i = this.x
         break
       }
       case 'i': return this.simpleInterest()
@@ -658,17 +677,22 @@ export class Calculator12C {
       case 'n': // 12×
         this.n = round10(this.x * 12)
         if (!this.setX(this.n)) return false
+        this.finStored = true
         break
       case 'i': // 12÷
         this.i = round10(this.x / 12)
         if (!this.setX(this.i)) return false
+        this.finStored = true
         break
       case 'pv': // CF0
         this.cashFlow0 = this.x
+        this.flows = []
+        this.n = 0
         this.liftEnabled = true
         break
       case 'pmt': // CFj
         this.flows.push({ amount: this.x, count: 1 })
+        this.n = this.flows.length
         this.liftEnabled = true
         break
       case 'fv': // Nj
@@ -702,6 +726,7 @@ export class Calculator12C {
         })
       case 'd0': return this.mean()
       case 'dot': return this.standardDeviation()
+      case 'd1': return this.linearEstimate(true)
       case 'd2': return this.linearEstimate()
       case 'd6': return this.weightedMean()
       case 'sigma': return this.sigmaPlus(-1)
@@ -742,6 +767,7 @@ export class Calculator12C {
       balance += part
     }
     this.amortized += count
+    this.n = round10(this.n + count)
     this.pv = round10(balance)
     this.t = this.z
     this.z = count
@@ -986,9 +1012,10 @@ export class Calculator12C {
       this.fail(0)
       return false
     }
-    this.t = this.z
-    this.z = this.y
-    this.y = round10(i365)
+    // X: 360-day interest; Y: the principal, so + gives the total; Z: 365-day interest.
+    this.t = this.y
+    this.z = round10(i365)
+    this.y = -this.pv
     this.x = round10(i360)
     this.liftEnabled = true
     return true
@@ -1125,13 +1152,14 @@ export class Calculator12C {
     const lcd = base
     if (v < 0) lcd.cells[0]!.char = '-'
     const { integer, fraction } = fixedDigits(v, fix)
-    if (integer.length + fraction.length <= 10) {
+    const vanishes = v !== 0 && !/[1-9]/.test(integer + fraction)
+    if (!vanishes && integer.length + fraction.length <= 10) {
       Calculator12C.place(integer, fix > 0 ? fraction : '', 10, lcd)
       // FIX 0 still shows the decimal point.
       if (fix === 0) lcd.cells[10]!.dot = true
       return lcd
     }
-    // Too big for FIX: scientific notation, seven mantissa digits and a two-digit exponent.
+    // Too big or too small for FIX: scientific notation, seven mantissa digits and a two-digit exponent.
     const [mant = '0', exp = '0'] = toExp(Math.abs(v), 6).split('e')
     const [mi = '0', mf = ''] = mant.split('.')
     const exponent = Number(exp)

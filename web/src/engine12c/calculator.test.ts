@@ -55,7 +55,7 @@ describe('numbers and display', () => {
   it('rounds half up in decimal', () => {
     expect(calc('2.675 ENTER').displayText).toBe('2.68')
     expect(calc('2.675 CHS ENTER').displayText).toBe('-2.68')
-    expect(calc('0.001 ENTER').displayText).toBe('0.00')
+    expect(calc('0.001 ENTER').displayText).toBe('1.000000-03')
   })
 
   it('shows keyed digits', () => {
@@ -69,7 +69,7 @@ describe('numbers and display', () => {
 
   it('uses scientific notation for large numbers', () => {
     expect(calc('1 EEX 12 ENTER').displayText).toBe('1.000000 12')
-    expect(calc('1 EEX 5 CHS ENTER').displayText).toBe('0.00')
+    expect(calc('1 EEX 5 CHS ENTER').displayText).toBe('1.000000-05')
   })
 })
 
@@ -395,7 +395,8 @@ describe('dates, bonds, simple interest', () => {
   it('simple interest', () => {
     const c = calc('60 n 7 i 450 CHS PV f i')
     expect(close(c.x, 5.25)).toBe(true)
-    expect(close(c.y, 5.178082192)).toBe(true)
+    expect(c.y).toBe(450)
+    expect(close(c.z, 5.178082192)).toBe(true)
   })
 })
 
@@ -422,5 +423,62 @@ describe('prefix and power', () => {
     const c = calc('360 n 8.5 g i 100000 PV PMT 42 STO 3 0 g PV 5 g PMT')
     const back = Calculator12C.fromJSON(JSON.parse(JSON.stringify(c)) as Record<string, unknown>)
     expect(back.toJSON()).toEqual(c.toJSON())
+  })
+})
+
+// Examples and rules from the HP 12C user's guide.
+describe("user's guide behaviour", () => {
+  it('stores a calculated value in a financial register', () => {
+    expect(calc('100000 ENTER 2 / PV').pv).toBe(50000)
+    expect(calc('30 ENTER 12 * n').n).toBe(360)
+    const c = calc('8.5 ENTER 12 / i 360 n 100000 PV PMT')
+    expect(c.displayText).toBe('-768.91')
+    run('RCL PV FV', c) // a recalled value is stored, not computed
+    expect(c.fv).toBe(100000)
+  })
+
+  it('weighted mean', () => {
+    expect(calc('1.16 ENTER 15 S+ 1.24 ENTER 7 S+ 1.2 ENTER 10 S+ 1.18 ENTER 17 S+ g 6').displayText).toBe('1.19')
+  })
+
+  it('simple interest leaves the principal in Y', () => {
+    const c = calc('60 n 7 i 450 CHS PV f i')
+    expect(c.displayText).toBe('5.25')
+    run('+', c)
+    expect(c.displayText).toBe('455.25')
+    const d = calc('60 n 7 i 450 CHS PV f i R x<>y')
+    expect(d.displayText).toBe('5.18')
+    run('+', d)
+    expect(d.displayText).toBe('455.18')
+  })
+
+  it('prices a treasury bond on actual days', () => {
+    const c = calc('8.25 i 6.75 PMT 4.282004 ENTER 6.042018 f yx')
+    expect(c.displayText).toBe('87.62')
+    run('+', c)
+    expect(c.displayText).toBe('90.31')
+  })
+
+  it('odd period', () => {
+    const c = calc('STO EEX 16 ENTER 30 / 36 + n 15 g i 4500 PV PMT')
+    expect(c.compoundOdd).toBe(true)
+    expect(c.displayText).toBe('-157.03')
+  })
+
+  it('keeps the financial registers up to date', () => {
+    expect(calc('360 n 8.5 g i 100000 PV PMT 0 n 12 f n RCL n').x).toBe(12)
+    expect(calc('100 CHS g PV 121 g PMT 10 i f PV').pv).toBe(10)
+    expect(calc('100 CHS g PV 110 g PMT f FV').i).toBe(10)
+    const c = calc('100 CHS g PV 500 g PMT 1000 CHS g PV 1100 g PMT 10 i f PV')
+    expect([c.x, c.n]).toEqual([0, 1])
+  })
+
+  it('rounds n down when the fraction is under 0.005', () => {
+    expect(calc('8.5 g i 100000 PV 768.91348 CHS PMT n').x).toBe(360)
+    expect(calc('8.5 g i 100000 PV 768.91 CHS PMT n').x).toBe(361)
+  })
+
+  it('estimates x from y', () => {
+    expect(calc('2 ENTER 1 S+ 4 ENTER 2 S+ 10 g 1').x).toBe(5)
   })
 })

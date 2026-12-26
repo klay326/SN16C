@@ -79,24 +79,32 @@ enum Calendar12C {
 
     // MARK: Bonds
 
-    /// Price per 100 of face (semi-annual coupons, 30/360, redeemed at par) and accrued interest.
+    /// The coupon date `halves` half-years before maturity (month ends stay month ends).
+    private static func couponDate(_ maturity: Date, _ halves: Int) -> Date {
+        var d = addMonths(maturity, -6 * halves)
+        if maturity.day == daysInMonth(maturity.year, maturity.month) { d.day = daysInMonth(d.year, d.month) }
+        return d
+    }
+
+    /// Price per 100 of face (semi-annual coupons, actual/actual, redeemed at par) and accrued interest.
     static func price(settlement: Date, maturity: Date, yield: Double, coupon: Double) -> (price: Double, accrued: Double)? {
         guard days(settlement) < days(maturity) else { return nil }
-        var k = 0
+        var n = 0
         var last = maturity
         while days(last) > days(settlement) {
-            k += 1
-            last = addMonths(maturity, -6 * k)
+            n += 1
+            last = couponDate(maturity, n)
         }
-        let n = k
-        let accruedDays = Double(days360(last, settlement))
-        let e = 180.0
+        let e = Double(days(couponDate(maturity, n - 1)) - days(last))
+        let accruedDays = Double(days(settlement) - days(last))
         let fraction = (e - accruedDays) / e
         let r = yield / 200
         let cp = coupon / 2
+        let accrued = cp * accruedDays / e
+        // In the last coupon period the discounting is simple.
+        if n == 1 { return ((100 + cp) / (1 + fraction * r) - accrued, accrued) }
         var p = 100 / pow(1 + r, Double(n - 1) + fraction)
         for j in 1...n { p += cp / pow(1 + r, Double(j - 1) + fraction) }
-        let accrued = cp * accruedDays / e
         return (p - accrued, accrued)
     }
 

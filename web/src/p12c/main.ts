@@ -46,6 +46,7 @@ const host: VoyagerHost<Key12> = {
         { label: 'f', on: lcd.f, x: 11.5 },
         { label: 'g', on: lcd.g, x: 15.2 },
         { label: 'BEGIN', on: calc.isOn && calc.begin, x: 20.6 },
+        { label: 'C', on: calc.isOn && calc.compoundOdd, x: 43.8 },
         { label: 'D.MY', on: calc.isOn && calc.dayFirst, x: 33.5 },
         { label: 'PRGM', on: lcd.prgm, x: 46.2 },
       ],
