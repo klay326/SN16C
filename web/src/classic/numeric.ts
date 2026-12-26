@@ -55,6 +55,8 @@ export function formatValue(v: number, f: Format): { mantissa: string; exponent:
   if (f.style === 'sci') return scientific(v, f.places)
   // Round half up on the decimal digits, not on the binary value.
   const a = Math.abs(v)
+  // Past ten digits FIX cannot show it, and the rounding below would produce NaN from about 1e19.
+  if (a >= 1e10) return scientific(v, 9)
   const [m = '0', e = '0'] = a.toExponential(9).split('e')
   const rounded = Number(`${Math.round(Number(`${m}e${Number(e) + f.places}`))}e-${f.places}`)
   if (rounded >= 1e10) return scientific(v, 9)
