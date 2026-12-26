@@ -11,8 +11,8 @@ Add every remaining HP RPN and RPL calculator to the web site, one page per mode
 ## Steps
 - [x] 1. Classics 35-80, then 21.
 - [x] 2. 22: `web/src/engine22/`, `/22/`.
-- [ ] 3. 25/25C (keystroke programs, 49 steps): `web/src/engine25/calculator.ts` `Calculator25.press(key)`. NEXT.
-- [ ] 4. 27, then 29C/19C.
+- [x] 3. 25: `web/src/engine25/`, `/25/`.
+- [ ] 4. 27 (`engine27/`), then 29C/19C. NEXT.
 - [ ] 5. Spice 31E-38C; desktops 91, 92, 97.
 - [ ] 6. 32S-42S, 12C Platinum and business models; RPL last.
 
