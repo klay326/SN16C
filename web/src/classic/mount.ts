@@ -38,6 +38,8 @@ export interface ClassicHost<K extends string> {
   modes?: { names: string[]; current(): number; set(index: number): void }
   /** Called every few milliseconds; do any timed work and return whether the display changed. */
   tick?(): boolean
+  /** Anything a model adds under the calculator; `refresh` redraws and saves after it changes state. */
+  extra?(refresh: () => void): HTMLElement
 }
 
 export function mountClassic<K extends string>(host: ClassicHost<K>): void {
@@ -139,7 +141,14 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
   stage.className = 'stage'
   const main = document.createElement('div')
   main.className = 'main-col classic-col'
-  main.append(toolbar, fit, note)
+  main.append(toolbar, fit)
+  if (host.extra) {
+    main.appendChild(host.extra(() => {
+      render()
+      saveJSON(host.storageKey, host.snapshot())
+    }))
+  }
+  main.appendChild(note)
   stage.append(main, panel.el)
   document.getElementById('app')!.appendChild(stage)
 
@@ -176,6 +185,7 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.target instanceof HTMLInputElement) return
     const key = host.keyboard[e.key.length === 1 ? e.key.toLowerCase() : e.key]
     if (!key) return
     e.preventDefault()
