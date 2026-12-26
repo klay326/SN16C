@@ -66,9 +66,9 @@ export class Calculator25 {
   error = false
   /** Ticks left of a PAUSE. */
   pause = 0
-  private keys: Step = []
-  private entry: Entry | null = null
-  private lift = false
+  protected keys: Step = []
+  protected entry: Entry | null = null
+  protected lift = false
 
   get armed(): Key25 | null {
     return this.keys[this.keys.length - 1] ?? null
@@ -96,7 +96,7 @@ export class Calculator25 {
   }
 
   /** A whole instruction from the keyboard. */
-  private command(step: Step): void {
+  protected command(step: Step): void {
     const [a, b] = step
     // f ENTER only clears a prefix.
     if (a === 'f' && b === 'enter') return
@@ -133,17 +133,17 @@ export class Calculator25 {
     this.execute(this.program[this.pc++]!)
   }
 
-  private halt(): void {
+  protected halt(): void {
     this.running = false
     this.pc = 0
     this.entry = null
   }
 
-  private jump(step: Step): void {
+  protected jump(step: Step): void {
     this.pc = digitOf(step[1]!)! * 10 + digitOf(step[2]!)!
   }
 
-  private execute(step: Step): void {
+  protected execute(step: Step): void {
     const [a, b, c] = step as [Key25, Key25?, Key25?]
     const digit = digitOf(a)
     if (digit !== null) return this.type(String(digit))
@@ -193,7 +193,7 @@ export class Calculator25 {
     this.lift = true
   }
 
-  private gold(key: Key25, then?: Key25): void {
+  protected gold(key: Key25, then?: Key25): void {
     switch (key) {
       case 'sst': case 'bst': case 'gto':
         this.format = { style: key === 'sst' ? 'fix' : key === 'bst' ? 'sci' : 'eng', places: digitOf(then!)! }
@@ -269,7 +269,7 @@ export class Calculator25 {
     this.lift = true
   }
 
-  private blue(key: Key25): void {
+  protected blue(key: Key25): void {
     switch (key) {
       case 'swap': this.lastX = this.x; this.x = cap((this.y * this.x) / 100); break
       case 'rdn':
@@ -311,12 +311,12 @@ export class Calculator25 {
   }
 
   /** A test that fails jumps over the next step; from the keyboard there is nothing to jump. */
-  private skip(): void {
+  protected skip(): void {
     this.lift = true
     if (this.running && this.pc < STEPS) this.pc++
   }
 
-  private store(first: Key25, second?: Key25): void {
+  protected store(first: Key25, second?: Key25): void {
     if (!ARITHMETIC.includes(first)) this.memory[digitOf(first)!] = this.x
     else {
       const at = digitOf(second!)!
@@ -330,9 +330,9 @@ export class Calculator25 {
   }
 
   /** The sum of squares of y is kept out of sight, as no register is listed for it. */
-  private sumY2 = 0
+  protected sumY2 = 0
 
-  private accumulate(sign: 1 | -1): void {
+  protected accumulate(sign: 1 | -1): void {
     const { x, y, memory: m } = this
     const add = (i: number, v: number) => (m[i] = cap(m[i]! + sign * v))
     add(3, 1)
@@ -346,40 +346,40 @@ export class Calculator25 {
     this.lift = false
   }
 
-  private put(v: number): void {
+  protected put(v: number): void {
     if (this.lift) this.push()
     this.x = v
     this.lift = true
   }
 
-  private radians(v: number): number {
+  protected radians(v: number): number {
     if (this.angle === 'rad') return v
     const turn = this.angle === 'deg' ? 360 : 400
     return ((v % turn) / turn) * 2 * Math.PI
   }
 
-  private angleOf(radians: number): number {
+  protected angleOf(radians: number): number {
     return this.angle === 'rad' ? radians : (radians / Math.PI) * (this.angle === 'deg' ? 180 : 200)
   }
 
-  private fail(): void {
+  protected fail(): void {
     this.entry = null
     this.error = true
     this.running = false
   }
 
-  private push(): void {
+  protected push(): void {
     this.t = this.z
     this.z = this.y
     this.y = this.x
   }
 
-  private unary(v: number): void {
+  protected unary(v: number): void {
     this.lastX = this.x
     this.x = cap(v)
   }
 
-  private drop(v: number): void {
+  protected drop(v: number): void {
     // Callers that have not yet saved LAST X are the four arithmetic keys.
     this.lastX = this.x
     this.x = cap(v)
@@ -387,20 +387,20 @@ export class Calculator25 {
     this.z = this.t
   }
 
-  private begin(digits: string): void {
+  protected begin(digits: string): void {
     if (this.lift) this.push()
     this.entry = { digits, negative: false, exponent: null, exponentNegative: false }
     this.lift = true
   }
 
-  private exponent(): void {
+  protected exponent(): void {
     if (!this.entry) this.begin('1')
     const e = this.entry!
     e.exponent ??= '00'
     this.x = entryValue(e)
   }
 
-  private type(c: string): void {
+  protected type(c: string): void {
     const e = this.entry
     if (!e) this.begin(c === '.' ? '0.' : c)
     else if (e.exponent !== null) {
@@ -414,7 +414,7 @@ export class Calculator25 {
     this.x = entryValue(this.entry!)
   }
 
-  private shown(): { mantissa: string; exponent: string } {
+  protected shown(): { mantissa: string; exponent: string } {
     const { style, places } = this.format
     // ENG always shows three digits, plus as many more as chosen, up to eight in all.
     const at = style === 'eng' ? Math.min(7, places + 2) : style === 'sci' ? Math.min(7, places) : places
