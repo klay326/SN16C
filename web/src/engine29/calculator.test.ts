@@ -67,6 +67,13 @@ describe('programs', () => {
     expect(c.running).toBe(false)
   })
 
+  it('runs the step a keyboard GTO . nn names', () => {
+    const c = program('1 + 2 * R/S')
+    run('5 GTO . 02', c)
+    run('R/S', c)
+    expect(c.x).toBe(10)
+  })
+
   it('loops with DSZ', () => {
     const c = program('LBL 1 1 STO + 1 DSZ GTO 1 RCL 1 RTN')
     expect(run('5 STO 0 GSB 1', c).displayText).toBe('5.00')

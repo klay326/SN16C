@@ -83,6 +83,7 @@ export class Calculator29 extends Calculator25 {
     const toStep = a === 'gto' && b === 'dot'
     const back = a === 'g' && b === 'sst'
     if (this.programMode) {
+      this.resume = false
       const steps = this.program as Step[]
       if (toStep) this.pc = Math.min(STEPS, digitOf(step[2])! * 10 + digitOf(step[3])!)
       else if (a === 'sst') this.pc = Math.min(STEPS, this.pc + 1)
@@ -105,8 +106,12 @@ export class Calculator29 extends Calculator25 {
     // Digits keep the entry open; anything that moves or runs the program ends it.
     if (a === 'gto' || a === 'gsb' || a === 'sst' || a === 'rs' || toStep || back) this.entry = null
     if (a === 'f' && b === 'chs') return
-    if (toStep) this.pc = Math.min(STEPS, digitOf(step[2])! * 10 + digitOf(step[3])!)
-    else if (back) this.pc = Math.max(0, this.pc - 1)
+    if (a === 'sst' || a === 'rs') this.startHere()
+    else if (a === 'gto' || a === 'gsb' || back) this.resume = false
+    if (toStep) {
+      this.pc = Math.min(STEPS, digitOf(step[2])! * 10 + digitOf(step[3])!)
+      this.resume = true
+    } else if (back) this.pc = Math.max(0, this.pc - 1)
     else if (a === 'g' && b === 'gsb') {
       this.pc = 0
       this.returns = []

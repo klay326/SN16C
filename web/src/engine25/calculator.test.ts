@@ -81,6 +81,14 @@ describe('programs', () => {
     expect(c.running).toBe(false)
   })
 
+  it('runs the step a GTO names, in a program and from the keyboard', () => {
+    const c = program('0 STO 1 1 STO + 1 RCL 1 pause GTO 03')
+    c.press('rs')
+    for (let i = 0; i < 200; i++) c.step()
+    expect(c.memory[1]).toBeGreaterThan(2)
+    expect(run('5 GTO 02 R/S', program('1 + 2 *')).x).toBe(10)
+  })
+
   it('survives a reload', () => {
     const c = program('sq pi *')
     const d = Calculator25.fromJSON(JSON.parse(JSON.stringify(c)))

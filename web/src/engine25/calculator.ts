@@ -66,6 +66,8 @@ export class Calculator25 {
   error = false
   /** Ticks left of a PAUSE. */
   pause = 0
+  /** Set by a GTO from the keyboard: the step it names is the next to run. */
+  protected resume = false
   protected keys: Step = []
   protected entry: Entry | null = null
   protected lift = false
@@ -101,6 +103,7 @@ export class Calculator25 {
     // f ENTER only clears a prefix.
     if (a === 'f' && b === 'enter') return
     if (this.programMode) {
+      this.resume = false
       if (a === 'sst') this.pc = Math.min(STEPS, this.pc + 1)
       else if (a === 'bst') this.pc = Math.max(0, this.pc - 1)
       else if (a === 'f' && b === 'chs') {
@@ -109,10 +112,19 @@ export class Calculator25 {
       } else if (this.pc < STEPS) this.program[this.pc++] = step
       return
     }
-    if (a === 'f' && b === 'chs') this.pc = 0
-    else if (a === 'gto') this.jump(step)
-    else if (a === 'bst') this.pc = Math.max(0, this.pc - 1)
-    else if (a === 'sst') {
+    if (a === 'gto') {
+      this.jump(step)
+      this.resume = true
+      return
+    }
+    if (a === 'sst' || a === 'rs') this.startHere()
+    if (a === 'f' && b === 'chs') {
+      this.pc = 0
+      this.resume = false
+    } else if (a === 'bst') {
+      this.pc = Math.max(0, this.pc - 1)
+      this.resume = false
+    } else if (a === 'sst') {
       if (this.pc >= STEPS) this.pc = 0
       this.execute(this.program[this.pc++]!)
       this.running = false
@@ -131,6 +143,11 @@ export class Calculator25 {
     }
     if (this.pc >= STEPS) return this.halt()
     this.execute(this.program[this.pc++]!)
+  }
+
+  protected startHere(): void {
+    if (this.resume && this.pc > 0) this.pc--
+    this.resume = false
   }
 
   protected halt(): void {
@@ -163,8 +180,9 @@ export class Calculator25 {
     switch (a) {
       case 'gto':
         this.jump(step)
-        // Running onto GTO 00 is the automatic stop.
+        // Running onto GTO 00 is the automatic stop; otherwise the named step runs next.
         if (this.pc === 0) this.halt()
+        else this.pc--
         return
       case 'rs': this.running = false; return
       case 'enter':
