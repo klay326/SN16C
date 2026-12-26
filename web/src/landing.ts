@@ -103,6 +103,6 @@ for (const link of document.querySelectorAll<HTMLElement>('.card a[href]')) {
     './10c/': ['10C', '42.0000'],
   }
   const [model, text] = look[id] ?? ['', '0']
-  holder.innerHTML = id === './35/' ? preview35() : id === './45/' ? preview35('12.2638', '#e8a030') : is41 ? preview41() : voyagerPreview(model, text)
+  holder.innerHTML = id === './35/' ? preview35() : id === './45/' ? preview35('12.2638', '#e8a030') : id === './55/' ? preview35('00.01.01 23', '#59a8e0') : is41 ? preview41() : voyagerPreview(model, text)
   link.prepend(holder)
 }

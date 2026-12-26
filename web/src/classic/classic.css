@@ -25,5 +25,12 @@
 .classic-plate { margin-top: calc(14 * var(--u)); text-align: center; color: #b9b4a4; font: 700 calc(15 * var(--u)) / 1 var(--serif, 'Times New Roman', serif); letter-spacing: 0.2em; }
 .classic.has-f .classic-keys { row-gap: calc(22 * var(--u)); margin-top: calc(28 * var(--u)); }
 .ck { position: relative; }
-.ck-f { position: absolute; left: 50%; bottom: calc(100% + 5 * var(--u)); transform: translateX(-50%); white-space: nowrap; color: #f0a128; font-size: calc(10.5 * var(--u)); font-weight: 600; pointer-events: none; }
+.ck-legend { position: absolute; left: 50%; bottom: calc(100% + 5 * var(--u)); transform: translateX(-50%); display: flex; gap: calc(3 * var(--u)); white-space: nowrap; font-size: calc(10 * var(--u)); font-weight: 600; letter-spacing: 0; pointer-events: none; }
+.ck-f { color: #f0a128; }
+.ck-g { color: #62b3ee; }
 .ck.gold { background: linear-gradient(#f3ad35, #c9820f); }
+.ck.blue-shift { background: linear-gradient(#59a8e0, #2f78ac); }
+.ck.black { background: linear-gradient(#252422, #0c0c0b); }
+.classic-modes { display: flex; justify-content: flex-end; gap: calc(2 * var(--u)); margin-top: calc(12 * var(--u)); }
+.classic-modes button { padding: calc(4 * var(--u)) calc(9 * var(--u)); border: 0; border-radius: calc(4 * var(--u)); background: #0e0e0d; color: #8f8b80; font: 700 calc(10 * var(--u)) / 1 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif; cursor: pointer; }
+.classic-modes button[aria-pressed='true'] { background: #cfcabb; color: #14130f; }

@@ -11,6 +11,8 @@ export interface ClassicKey<K extends string> {
   label: string
   /** Shifted function, printed in gold above the key. */
   f?: string
+  /** Second shifted function, printed in blue. */
+  g?: string
   /** Accessible name when the label is a symbol. */
   name?: string
   /** 'dark', 'blue' or 'light' cap, plus 'num', 'op' or 'enter' for the wider keys. */
@@ -32,6 +34,10 @@ export interface ClassicHost<K extends string> {
   snapshot(): unknown
   /** A prefix key to outline while it is waiting. */
   armed?(): K | null
+  /** A mode switch under the display. */
+  modes?: { names: string[]; current(): number; set(index: number): void }
+  /** Called every few milliseconds; do any timed work and return whether the display changed. */
+  tick?(): boolean
 }
 
 export function mountClassic<K extends string>(host: ClassicHost<K>): void {
@@ -47,11 +53,17 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
     b.className = `ck ${spec.cls}`
     b.dataset.key = spec.key
     b.textContent = spec.label
-    if (spec.f) {
+    if (spec.f || spec.g) {
       const legend = document.createElement('span')
-      legend.className = 'ck-f'
+      legend.className = 'ck-legend'
       legend.setAttribute('aria-hidden', 'true')
-      legend.textContent = spec.f
+      for (const [text, cls] of [[spec.f, 'ck-f'], [spec.g, 'ck-g']] as const) {
+        if (!text) continue
+        const part = document.createElement('span')
+        part.className = cls
+        part.textContent = text
+        legend.appendChild(part)
+      }
       b.appendChild(legend)
     }
     b.setAttribute('aria-label', spec.name ?? spec.label)
@@ -75,8 +87,29 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
   plate.className = 'classic-plate'
   plate.textContent = host.model
   const body = document.createElement('div')
-  body.className = host.keys.some((k) => k.f) ? 'classic has-f' : 'classic'
+  body.className = host.keys.some((k) => k.f || k.g) ? 'classic has-f' : 'classic'
   body.append(window_, keys, plate)
+  const modeButtons: HTMLButtonElement[] = []
+  if (host.modes) {
+    const modes = host.modes
+    const bar = document.createElement('div')
+    bar.className = 'classic-modes'
+    bar.setAttribute('role', 'group')
+    bar.setAttribute('aria-label', 'Mode')
+    modes.names.forEach((name, i) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.textContent = name
+      b.addEventListener('click', () => {
+        modes.set(i)
+        render()
+        saveJSON(host.storageKey, host.snapshot())
+      })
+      modeButtons.push(b)
+      bar.appendChild(b)
+    })
+    body.insertBefore(bar, keys)
+  }
   const fit = document.createElement('div')
   fit.className = 'fit'
   fit.appendChild(body)
@@ -125,6 +158,7 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
     panel.update(host.info?.() ?? '', host.stack.values())
     const armed = host.armed?.() ?? null
     for (const [key, b] of buttons) b.classList.toggle('armed', key === armed)
+    modeButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === host.modes!.current())))
   }
 
   function press(key: K): void {
@@ -147,6 +181,14 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
     e.preventDefault()
     press(key)
   })
+
+  const tick = host.tick
+  if (tick) {
+    window.setInterval(() => {
+      if (tick()) render()
+    }, 40)
+    window.addEventListener('pagehide', () => saveJSON(host.storageKey, host.snapshot()))
+  }
 
   render()
   registerServiceWorker('../')
