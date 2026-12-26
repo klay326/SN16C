@@ -66,7 +66,7 @@ function preview41(): string {
   )
 }
 
-function preview35(): string {
+function preview35(text = '3.141592654', shift?: string): string {
   let keys = ''
   for (let r = 0; r < 8; r++) {
     const cols = r < 4 ? 5 : 4
@@ -76,7 +76,7 @@ function preview35(): string {
       const wide = r === 3 && c === 0
       const x = 32 + c * step
       const y = 130 + r * 54
-      const fill = r >= 4 && c > 0 ? '#d8d4c6' : r === 3 || r >= 4 || (r === 0 && c === 4) ? '#346d92' : '#3c3b38'
+      const fill = shift && r === 0 && c === 4 ? shift : r >= 4 && c > 0 ? '#d8d4c6' : r === 3 || r >= 4 || (r === 0 && c === 4) ? '#346d92' : '#3c3b38'
       keys += `<rect x="${x}" y="${y}" width="${wide ? 128 : 52}" height="34" rx="6" fill="${fill}"/>`
     }
   }
@@ -84,7 +84,7 @@ function preview35(): string {
     `<svg viewBox="0 0 414 290" aria-hidden="true" focusable="false">` +
     `<rect width="414" height="643" rx="28" fill="#1d1c1a"/>` +
     `<rect x="32" y="26" width="350" height="76" rx="10" fill="#230b0a"/>` +
-    `<text x="360" y="80" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-style="italic" font-weight="700" font-size="42" fill="#ff3b24" letter-spacing="3">3.141592654</text>` +
+    `<text x="360" y="80" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-style="italic" font-weight="700" font-size="42" fill="#ff3b24" letter-spacing="3">${text}</text>` +
     keys +
     `</svg>`
   )
@@ -103,6 +103,6 @@ for (const link of document.querySelectorAll<HTMLElement>('.card a[href]')) {
     './10c/': ['10C', '42.0000'],
   }
   const [model, text] = look[id] ?? ['', '0']
-  holder.innerHTML = id === './35/' ? preview35() : is41 ? preview41() : voyagerPreview(model, text)
+  holder.innerHTML = id === './35/' ? preview35() : id === './45/' ? preview35('12.2638', '#e8a030') : is41 ? preview41() : voyagerPreview(model, text)
   link.prepend(holder)
 }

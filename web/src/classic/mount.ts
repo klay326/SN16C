@@ -9,6 +9,8 @@ import './classic.css'
 export interface ClassicKey<K extends string> {
   key: K
   label: string
+  /** Shifted function, printed in gold above the key. */
+  f?: string
   /** Accessible name when the label is a symbol. */
   name?: string
   /** 'dark', 'blue' or 'light' cap, plus 'num', 'op' or 'enter' for the wider keys. */
@@ -25,6 +27,8 @@ export interface ClassicHost<K extends string> {
   display(): { mantissa: string; exponent: string; blinking: boolean }
   stack: { names: string[]; values(): string[] }
   reset(): void
+  /** Line under the stack panel's title, e.g. the angle mode. */
+  info?(): string
   snapshot(): unknown
   /** A prefix key to outline while it is waiting. */
   armed?(): K | null
@@ -43,6 +47,13 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
     b.className = `ck ${spec.cls}`
     b.dataset.key = spec.key
     b.textContent = spec.label
+    if (spec.f) {
+      const legend = document.createElement('span')
+      legend.className = 'ck-f'
+      legend.setAttribute('aria-hidden', 'true')
+      legend.textContent = spec.f
+      b.appendChild(legend)
+    }
     b.setAttribute('aria-label', spec.name ?? spec.label)
     const release = () => b.classList.remove('down')
     b.addEventListener('pointerdown', (e) => {
@@ -64,7 +75,7 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
   plate.className = 'classic-plate'
   plate.textContent = host.model
   const body = document.createElement('div')
-  body.className = 'classic'
+  body.className = host.keys.some((k) => k.f) ? 'classic has-f' : 'classic'
   body.append(window_, keys, plate)
   const fit = document.createElement('div')
   fit.className = 'fit'
@@ -111,7 +122,7 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
   function render(): void {
     const d = host.display()
     led.update(d.mantissa, d.exponent, d.blinking, d.blinking ? 'Error' : `${d.mantissa} ${d.exponent}`.trim())
-    panel.update('', host.stack.values())
+    panel.update(host.info?.() ?? '', host.stack.values())
     const armed = host.armed?.() ?? null
     for (const [key, b] of buttons) b.classList.toggle('armed', key === armed)
   }

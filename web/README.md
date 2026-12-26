@@ -21,7 +21,7 @@ npm run preview   # serve dist/ locally
 | `src/p16c/` | The 16C page: key layout, stack panel, run loop, keyboard map. |
 | `src/engine12c/`, `src/engineSci/` | The 12C engine and the scientific (10C/11C/15C) engine, ports of `SN16C/HP12C` and `SN16C/Sci`. Doubles rounded to ten digits, like the Swift code. Tests are ports of `Calculator12CTests`, `Calculator12CProgramTests` and `CalculatorSciTests`. |
 | `src/shared/voyager.ts`, `src/p12c/`, `src/sciPage/`, `src/p1[015]c/` | The shared Voyager page shell and the 12C, 15C, 11C and 10C pages. |
-| `src/engine35/`, `src/classic/`, `src/p35/` | The 35 (from its operating manual) and the page shell for the Classic series. |
+| `src/engine35/`, `src/classic/`, `src/p35/` | The 35 (from its operating manual) and the page shell for the Classic series; `engine45/` and `p45/` are the 45. |
 | `16c/index.html`, `index.html` | One page per model, and the landing page. |
 | `public/` | Manifest, service worker, icons. The build injects the precache list into `sw.js`. |
 
