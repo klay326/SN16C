@@ -296,7 +296,7 @@ export class Calculator21 {
 }
 
 /** Ten digits, held at all nines when the answer is past the display. */
-function cap(v: number): number {
+export function cap(v: number): number {
   return Math.abs(v) > LARGEST ? Math.sign(v) * LARGEST : round10(v)
 }
 

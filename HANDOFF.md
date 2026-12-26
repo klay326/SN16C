@@ -1,30 +1,22 @@
 # HANDOFF
 
 ## Goal
-Add an HP-21 style scientific calculator page (`/21/`) to the web site, first of the 1970s handhelds.
+Add every remaining HP RPN and RPL calculator to the web site, one page per model.
 
 ## Where
-- Worktree `/Users/kladams/projects/SN16C-12c`, branch `web`. Web only. No commit/push/deploy without the user's yes.
-- Source: HP-21 Owner's Handbook (downloads need a yes; delete handbook files once built).
-- Page is "21", no "HP" branding. Reuse `web/src/classic/`; `p35/`, `p70/` are page examples.
-
-## Behaviour
-- One blue shift (printed on the key faces), DEG/RAD switch, four-level stack, one storage register.
-- DSP . n is fixed, DSP n scientific (at most 7 decimals shown). Too big or small for fixed shows SCI 7.
-- Blue + - x / do storage arithmetic. RCL lifts except after ENTER or CLx. Error clears with CLx or a number.
+- Worktree `/Users/kladams/projects/SN16C-12c`, branch `web`, remote `fork`.
+- The user's go-ahead (2026-12-26): download handbooks from literature.hpcalc.org, build, commit, push, deploy to LXC 118 without asking. Delete each handbook once built.
+- Pattern: `web/src/engineNN/calculator.ts` + test, `web/src/pNN/main.ts`, `web/NN/index.html`, MODELS in `web/vite.config.ts`, card in `web/index.html`, preview in `web/src/landing.ts`, line in `web/README.md`.
 
 ## Steps
-- [x] 1. `web/src/engine21/calculator.ts` (`Calculator21.press`, fromJSON) + tests from handbook examples.
-- [x] 2. `web/src/p21/main.ts`, `web/21/index.html`, MODELS in vite.config.ts, card, preview, README.
-- [x] 3. Test, build, check in browser at desktop and 375x812; delete handbook files.
+- [x] 1. Classics 35-80, then 21.
+- [x] 2. 22: `web/src/engine22/`, `/22/`.
+- [ ] 3. 25/25C (keystroke programs, 49 steps): `web/src/engine25/calculator.ts` `Calculator25.press(key)`. NEXT.
+- [ ] 4. 27, then 29C/19C.
+- [ ] 5. Spice 31E-38C; desktops 91, 92, 97.
+- [ ] 6. 32S-42S, 12C Platinum and business models; RPL last.
 
 ## Test command
 ```
 cd /Users/kladams/projects/SN16C-12c/web && npm test && npm run build
 ```
-
-## Log
-- Steps 1-3 done: `/21/` built; 327 tests and build pass; checked in a local preview, desktop and 375x812; handbook deleted.
-- Also fixed `classic/numeric.ts`: FIX showed NaN from about 1e19 (affects the live 45-80 until deployed).
-- Guesses: seven decimals shown at most; lift after DSP and mode changes.
-- Next: commit/deploy only on the user's yes. Then the 22.
