@@ -1,0 +1,142 @@
+// Page shell for the Classic-series models: case, LED window, keys, toolbar, stack panel,
+// physical keyboard and saved state.
+import { createRowsPanel } from '../shared/panel'
+import { registerServiceWorker } from '../shared/pwa'
+import { loadJSON, saveJSON } from '../shared/storage'
+import { createLed } from './led'
+import './classic.css'
+
+export interface ClassicKey<K extends string> {
+  key: K
+  label: string
+  /** Accessible name when the label is a symbol. */
+  name?: string
+  /** 'dark', 'blue' or 'light' cap, plus 'num', 'op' or 'enter' for the wider keys. */
+  cls: string
+}
+
+export interface ClassicHost<K extends string> {
+  model: string
+  storageKey: string
+  keys: ClassicKey<K>[]
+  keyboard: Record<string, K>
+  keyboardHelp: string
+  press(key: K): void
+  display(): { mantissa: string; exponent: string; blinking: boolean }
+  stack: { names: string[]; values(): string[] }
+  reset(): void
+  snapshot(): unknown
+  /** A prefix key to outline while it is waiting. */
+  armed?(): K | null
+}
+
+export function mountClassic<K extends string>(host: ClassicHost<K>): void {
+  const led = createLed()
+  const panel = createRowsPanel('Stack', host.stack.names)
+
+  const keys = document.createElement('div')
+  keys.className = 'classic-keys'
+  const buttons = new Map<K, HTMLButtonElement>()
+  for (const spec of host.keys) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = `ck ${spec.cls}`
+    b.dataset.key = spec.key
+    b.textContent = spec.label
+    b.setAttribute('aria-label', spec.name ?? spec.label)
+    const release = () => b.classList.remove('down')
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return
+      b.classList.add('down')
+    })
+    b.addEventListener('pointerup', release)
+    b.addEventListener('pointerleave', release)
+    b.addEventListener('pointercancel', release)
+    b.addEventListener('click', () => press(spec.key))
+    buttons.set(spec.key, b)
+    keys.appendChild(b)
+  }
+
+  const window_ = document.createElement('div')
+  window_.className = 'classic-window'
+  window_.appendChild(led.el)
+  const plate = document.createElement('div')
+  plate.className = 'classic-plate'
+  plate.textContent = host.model
+  const body = document.createElement('div')
+  body.className = 'classic'
+  body.append(window_, keys, plate)
+  const fit = document.createElement('div')
+  fit.className = 'fit'
+  fit.appendChild(body)
+
+  const toolbar = document.createElement('div')
+  toolbar.className = 'toolbar'
+  const back = document.createElement('a')
+  back.href = '../'
+  back.textContent = '← Calculators'
+  const toggle = document.createElement('button')
+  toggle.type = 'button'
+  toggle.className = 'toggle'
+  toggle.textContent = 'Stack'
+  const reset = document.createElement('button')
+  reset.type = 'button'
+  reset.className = 'toggle'
+  reset.textContent = 'Reset'
+  toolbar.append(back, toggle, reset)
+
+  const note = document.createElement('p')
+  note.className = 'note'
+  note.innerHTML =
+    `${host.keyboardHelp}<br>These are independent reimplementations, written from scratch from the originals’ published handbooks. ` +
+    'They contain no ROM, firmware or other code from the original maker, and are not products of, or affiliated with, Hewlett-Packard.'
+
+  const stage = document.createElement('div')
+  stage.className = 'stage'
+  const main = document.createElement('div')
+  main.className = 'main-col classic-col'
+  main.append(toolbar, fit, note)
+  stage.append(main, panel.el)
+  document.getElementById('app')!.appendChild(stage)
+
+  const panelKey = `${host.storageKey}.panel`
+  function setPanel(open: boolean): void {
+    stage.classList.toggle('stack-open', open)
+    toggle.setAttribute('aria-pressed', String(open))
+    saveJSON(panelKey, open)
+  }
+  setPanel(loadJSON<boolean>(panelKey) ?? window.matchMedia('(min-width: 1000px)').matches)
+  toggle.addEventListener('click', () => setPanel(!stage.classList.contains('stack-open')))
+
+  function render(): void {
+    const d = host.display()
+    led.update(d.mantissa, d.exponent, d.blinking, d.blinking ? 'Error' : `${d.mantissa} ${d.exponent}`.trim())
+    panel.update('', host.stack.values())
+    const armed = host.armed?.() ?? null
+    for (const [key, b] of buttons) b.classList.toggle('armed', key === armed)
+  }
+
+  function press(key: K): void {
+    host.press(key)
+    render()
+    saveJSON(host.storageKey, host.snapshot())
+  }
+
+  reset.addEventListener('click', () => {
+    if (!confirm('Reset the calculator, clearing its registers?')) return
+    host.reset()
+    render()
+    saveJSON(host.storageKey, host.snapshot())
+  })
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+    const key = host.keyboard[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+    if (!key) return
+    e.preventDefault()
+    press(key)
+  })
+
+  render()
+  registerServiceWorker('../')
+}
