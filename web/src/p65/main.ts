@@ -1,7 +1,8 @@
+import { cardShelf } from '../classic/cards'
 import { mountClassic, type ClassicKey } from '../classic/mount'
 import { Calculator65, type Key65, type Mode, type Step } from '../engine65/calculator'
 import { formatNumber } from '../shared/panel'
-import { loadJSON, saveJSON } from '../shared/storage'
+import { loadJSON } from '../shared/storage'
 
 const STORAGE_KEY = '65.state.v1'
 const CARDS_KEY = '65.cards.v1'
@@ -31,73 +32,6 @@ const KEYBOARD: Record<string, Key65> = {
 
 const saved = loadJSON<unknown>(STORAGE_KEY)
 let calc = saved ? Calculator65.fromJSON(saved) : new Calculator65()
-
-interface Card { name: string; program: Step[] }
-
-/** Stands in for the magnetic cards: program memory saved by name in this browser. */
-function cardShelf(refresh: () => void): HTMLElement {
-  const shelf = document.createElement('section')
-  shelf.className = 'cards-shelf'
-  shelf.setAttribute('aria-label', 'Program cards')
-  const form = document.createElement('form')
-  const name = document.createElement('input')
-  name.placeholder = 'Name this program card'
-  name.setAttribute('aria-label', 'Program card name')
-  name.maxLength = 40
-  const save = document.createElement('button')
-  save.textContent = 'Save card'
-  form.append(name, save)
-  const list = document.createElement('ul')
-  shelf.append(form, list)
-
-  const stored = loadJSON<Card[]>(CARDS_KEY)
-  let cards: Card[] = Array.isArray(stored) ? stored.filter((c) => typeof c?.name === 'string') : []
-
-  const button = (text: string, label: string, action: () => void) => {
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.textContent = text
-    b.setAttribute('aria-label', label)
-    b.addEventListener('click', action)
-    return b
-  }
-
-  function draw(): void {
-    list.replaceChildren(...cards.map((card) => {
-      const row = document.createElement('li')
-      const title = document.createElement('span')
-      title.textContent = card.name
-      row.append(
-        title,
-        button('Load', `Load ${card.name}`, () => {
-          calc.loadProgram(card.program)
-          refresh()
-        }),
-        button('Delete', `Delete ${card.name}`, () => {
-          if (!confirm(`Delete the card “${card.name}”?`)) return
-          cards = cards.filter((c) => c !== card)
-          saveJSON(CARDS_KEY, cards)
-          draw()
-        }),
-      )
-      return row
-    }))
-  }
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault()
-    const title = name.value.trim()
-    if (!title) return name.focus()
-    if (cards.some((c) => c.name === title) && !confirm(`Replace the card “${title}”?`)) return
-    cards = [...cards.filter((c) => c.name !== title), { name: title, program: calc.program.map((s) => [...s]) }]
-    saveJSON(CARDS_KEY, cards)
-    name.value = ''
-    draw()
-  })
-
-  draw()
-  return shelf
-}
 
 mountClassic<Key65>({
   model: '65',
@@ -129,5 +63,11 @@ mountClassic<Key65>({
   },
   snapshot: () => calc,
   armed: () => calc.armed,
-  extra: cardShelf,
+  extra: (refresh) =>
+    cardShelf<{ name: string; program: Step[] }>({
+      storageKey: CARDS_KEY,
+      saves: [{ label: 'Save card', make: (name) => ({ name, program: calc.program.map((s) => [...s]) }) }],
+      actions: (card) => [{ label: 'Load', run: () => calc.loadProgram(card.program) }],
+      refresh,
+    }),
 })

@@ -13,6 +13,8 @@ export interface ClassicKey<K extends string> {
   f?: string
   /** Second shifted function, printed in blue. */
   g?: string
+  /** Third shifted function, printed on the face of the key. */
+  h?: string
   /** Accessible name when the label is a symbol. */
   name?: string
   /** 'dark', 'blue' or 'light' cap, plus 'num', 'op' or 'enter' for the wider keys. */
@@ -68,6 +70,14 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
       }
       b.appendChild(legend)
     }
+    if (spec.h) {
+      const face = document.createElement('span')
+      face.className = 'ck-h'
+      face.setAttribute('aria-hidden', 'true')
+      face.textContent = spec.h
+      b.classList.add('has-h')
+      b.appendChild(face)
+    }
     b.setAttribute('aria-label', spec.name ?? spec.label)
     const release = () => b.classList.remove('down')
     b.addEventListener('pointerdown', (e) => {
@@ -89,7 +99,7 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
   plate.className = 'classic-plate'
   plate.textContent = host.model
   const body = document.createElement('div')
-  body.className = host.keys.some((k) => k.f || k.g) ? 'classic has-f' : 'classic'
+  body.className = host.keys.some((k) => k.f || k.g || k.h) ? 'classic has-f' : 'classic'
   body.append(window_, keys, plate)
   const modeButtons: HTMLButtonElement[] = []
   if (host.modes) {

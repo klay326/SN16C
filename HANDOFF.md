@@ -1,25 +1,24 @@
 # HANDOFF
 
 ## Goal
-Add an HP-65 style calculator page (`/65/`) to the web site, fourth of the "Classic" series.
+Add an HP-67 style calculator page (`/67/`) to the web site, fifth of the "Classic" series.
 
 ## Where
 - Worktree `/Users/kladams/projects/SN16C-12c`, branch `web`. Web only. No commit/push/deploy without the user's yes.
-- Source: HP-65 Owner's Handbook. Page is "65", no "HP" branding, no ROM, none of HP's card programs.
-- Reuse `web/src/classic/`. Done examples: `engine55/`, `p55/`.
+- Source: HP-67 Owner's Handbook (user downloads need a yes; delete handbook files once the model is built).
+- Page is "67", no "HP" branding, no ROM. Reuse `web/src/classic/`. Done examples: `engine65/`, `p65/`.
 
 ## Behaviour
-- Keys A-E, DSP GTO LBL RTN SST, f f⁻¹ STO RCL g. Registers R1-R9 (R8 = DSZ, R9 wiped by trig and tests).
-- DSP n = SCI, DSP . n = FIX. Error blinks zero; next key only clears it.
-- 100 steps; position 0 = top. Run/SST execute the step after the pointer. Codes are row,column; digits 0n.
-- One step each for: g with LSTX NOP x<>y Rdn Rup and the four tests; STO/RCL 1-8. Else one key per step.
-- Tests, TF and DSZ skip two steps. One level of subroutine return. Power-on memory holds A-E defaults.
-- Program cards = named saves in localStorage.
+- f gold, g blue, h black. 224 steps, one instruction each (prefixes merged); empty step is R/S.
+- Top keys do 1/x sqrt y^x Rdn x<>y only while program memory is empty.
+- Registers 0-9 primary, 10-19 secondary, 20-24 A-E, 25 I. Sums go in secondary 14-19.
+- Three subroutine levels. False test skips one step. F2 F3 clear when tested; F3 set by typed digits.
+- GTO/GSB (i) with negative I jumps back that many steps. Pauses, STK, REG are timed frames.
 
 ## Steps
-- [x] 1. `web/src/engine65/calculator.ts`: `class Calculator65 { press(key); setMode(m); step(); loadProgram(); get display() }` + tests.
-- [x] 2. `web/src/p65/main.ts` (card shelf), `web/65/index.html`, `extra` slot in `classic/mount.ts`, CSS; MODELS, card, preview, README.
-- [x] 3. Test, build, check in browser at desktop and 375x812.
+- [x] 1. `web/src/engine67/calculator.ts` (`Calculator67`: press, setMode, advance(ms), loadProgram, loadData) + tests.
+- [x] 2. `web/src/p67/main.ts`, `web/67/index.html`, `h` legend in `classic/mount.ts`, E r o in `classic/led.ts`; MODELS, card, preview, README.
+- [x] 3. Test, build, check in browser at desktop and 375x812; delete the handbook files.
 
 ## Test command
 ```
@@ -27,6 +26,6 @@ cd /Users/kladams/projects/SN16C-12c/web && npm test && npm run build
 ```
 
 ## Log
-- Steps 1-3 done: `/65/` built; 279 tests and build pass; default A function, a keyed program and a saved card checked in a local preview, desktop and 375x812.
-- Guesses (handbook silent or unread): label search direction, what R9 holds after trig (0), g DEL detail, program speed.
+- Steps 1-3 done: `/67/` built; 293 tests and build pass; program and default keys checked in a local preview, desktop and 375x812; handbook deleted. Card shelf now shared in `classic/cards.ts`.
+- Guesses: GSB past three levels, merge behaviour, pause key handling, data cards hold all registers. W/DATA and MERGE keys do nothing (card buttons instead).
 - Next: commit/deploy only on the user's yes.

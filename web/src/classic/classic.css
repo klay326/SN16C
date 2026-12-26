@@ -42,3 +42,5 @@
 .cards-shelf ul { list-style: none; margin: 8px 0 0; padding: 0; }
 .cards-shelf li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .cards-shelf li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck.has-h { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1 * var(--u)); line-height: 1; }
+.ck-h { font-size: calc(8.5 * var(--u)); font-weight: 600; letter-spacing: 0; opacity: 0.75; white-space: nowrap; }
