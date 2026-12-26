@@ -13,8 +13,8 @@ Add every remaining HP RPN and RPL calculator to the web site, one page per mode
 - [x] 2. 22: `web/src/engine22/`, `/22/`.
 - [x] 3. 25: `web/src/engine25/`, `/25/`.
 - [x] 4. 27: `web/src/engine27/`, `/27/`.
-- [ ] 4b. 29C/19C (`engine29/`, extends Calculator25; no handbook at community/hp29c-oh-en.pdf, find the right file). NEXT.
-- [ ] 5. Spice 31E-38C; desktops 91, 92, 97.
+- [x] 4b. 29C: `web/src/engine29/`, `/29c/`. 19C (same calculator plus printer) still to do: handbook community/hp19c29c-oh-en.pdf.
+- [ ] 5. Spice 31E-38C (NEXT: 31E); desktops 91, 92, 97; 19C.
 - [ ] 6. 32S-42S, 12C Platinum and business models; RPL last.
 
 ## Test command
