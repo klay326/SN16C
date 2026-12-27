@@ -22,15 +22,15 @@ const TOP_KEYS: Key32[] = ['sqrt', 'exp', 'ln', 'pow', 'recip', 'sum']
 
 export type Angle = 'DG' | 'RD' | 'GR'
 export interface MenuItem { label: string; run: () => void }
-interface Pending { op: string; arith?: string; dot?: boolean; line?: string }
+export interface Pending { op: string; arith?: string; dot?: boolean; line?: string }
 type Base = 10 | 16 | 8 | 2
 
-class Fault extends Error {}
-const fail = (message: string): never => {
+export class Fault extends Error {}
+export const fail = (message: string): never => {
   throw new Fault(message)
 }
 
-function check(v: number): number {
+export function check(v: number): number {
   if (Number.isNaN(v)) return fail('INVALID DATA')
   if (Math.abs(v) > LARGEST) return Math.sign(v) * LARGEST
   return Math.abs(v) < 1e-307 ? 0 : Number(v.toPrecision(12))
@@ -67,7 +67,7 @@ const cln = ([a, b]: C): C => (a === 0 && b === 0 ? fail('LOG(0)') : [Math.log(M
 const csin = ([a, b]: C): C => [Math.sin(a) * Math.cosh(b), Math.cos(a) * Math.sinh(b)]
 const ccos = ([a, b]: C): C => [Math.cos(a) * Math.cosh(b), -Math.sin(a) * Math.sinh(b)]
 
-const zeroSums = () => ({ n: 0, x: 0, y: 0, xx: 0, yy: 0, xy: 0 })
+export const zeroSums = () => ({ n: 0, x: 0, y: 0, xx: 0, yy: 0, xy: 0 })
 
 export class Calculator32 {
   x = 0
@@ -95,15 +95,15 @@ export class Calculator32 {
   /** A message or labelled value in place of X, until the next key. */
   message: string | null = null
   menu: { name: string; items: MenuItem[] } | null = null
-  private catalog: { entries: string[]; at: number } | null = null
-  private pending: Pending | null = null
-  private lift = false
-  private returns: number[] = []
-  private pause = 0
-  private input: string | null = null
-  private solving = false
+  protected catalog: { entries: string[]; at: number } | null = null
+  protected pending: Pending | null = null
+  protected lift = false
+  protected returns: number[] = []
+  protected pause = 0
+  protected input: string | null = null
+  protected solving = false
   /** Whether a running program, rather than the keyboard, asked to solve or integrate. */
-  private wasRunning = false
+  protected wasRunning = false
 
   get armed(): Key32 | null {
     return this.shift ? 'shift' : null
@@ -127,7 +127,7 @@ export class Calculator32 {
     }
   }
 
-  private report(message: string): void {
+  protected report(message: string): void {
     this.message = message
     this.running = false
     this.pending = null
@@ -136,7 +136,7 @@ export class Calculator32 {
     this.shift = false
   }
 
-  private dispatch(key: Key32): void {
+  protected dispatch(key: Key32): void {
     if (key === 'shift') {
       this.shift = !this.shift
       return
@@ -172,7 +172,7 @@ export class Calculator32 {
     this.plain(key)
   }
 
-  private clearKey(): void {
+  protected clearKey(): void {
     if (this.pending) this.pending = null
     else if (this.menu) this.menu = null
     else if (this.programMode) {
@@ -185,7 +185,7 @@ export class Calculator32 {
     } else this.run('CLx')
   }
 
-  private plain(key: Key32): void {
+  protected plain(key: Key32): void {
     const digit = /^d(\d)$/.exec(key)?.[1]
     if (this.base === 16 && TOP_KEYS.includes(key)) return this.type(LETTERS[key]!)
     if (digit !== undefined) return this.type(digit)
@@ -223,7 +223,7 @@ export class Calculator32 {
     }
   }
 
-  private shifted(key: Key32): void {
+  protected shifted(key: Key32): void {
     const simple: Partial<Record<Key32, string>> = {
       sqrt: 'x^2', exp: '10^x', ln: 'LOG', pow: '%', recip: '%CHG', sum: 'Σ-', rcl: 'π', sin: 'ASIN', cos: 'ACOS', tan: 'ATAN', enter: 'LASTx',
     }
@@ -273,17 +273,17 @@ export class Calculator32 {
     }
   }
 
-  private list(entries: string[], none: string): void {
+  protected list(entries: string[], none: string): void {
     if (entries.length) this.catalog = { entries, at: 0 }
     else this.message = none
   }
 
-  private ask(op: string): void {
+  protected ask(op: string): void {
     this.pending = { op }
   }
 
   /** Takes the letter, digit or operator that a waiting operation needs. */
-  private argument(key: Key32, shift: boolean): void {
+  protected argument(key: Key32, shift: boolean): void {
     const p = this.pending!
     const digit = /^d(\d)$/.exec(key)?.[1]
     const done = (word: string) => {
@@ -335,7 +335,7 @@ export class Calculator32 {
 
   // Number entry.
 
-  private type(c: string): void {
+  protected type(c: string): void {
     if (this.base !== 10) {
       if (!'0123456789ABCDEF'.slice(0, this.base).includes(c)) return
       if (this.entry === null) this.open()
@@ -357,14 +357,14 @@ export class Calculator32 {
     if (!this.programMode) this.x = this.entryValue()
   }
 
-  private open(): void {
+  protected open(): void {
     this.entry = ''
     if (this.programMode) return
     if (this.lift) this.raise()
     this.lift = true
   }
 
-  private entryValue(): number {
+  protected entryValue(): number {
     const text = this.entry ?? ''
     if (this.base !== 10) {
       const v = parseInt(text || '0', this.base)
@@ -374,7 +374,7 @@ export class Calculator32 {
     return Number.isFinite(v) ? v : LARGEST
   }
 
-  private backspace(): void {
+  protected backspace(): void {
     if (this.entry !== null) {
       this.entry = this.entry.slice(0, -1)
       if (this.entry === '' || this.entry === '-') {
@@ -391,14 +391,14 @@ export class Calculator32 {
   }
 
   /** Ends number entry; in program mode the number becomes a line. */
-  private finishNumber(): void {
+  protected finishNumber(): void {
     if (this.entry === null) return
     const text = this.entry
     this.entry = null
     if (this.programMode) this.record(this.base === 10 ? text.replace(/E-?$/, '') : String(parseInt(text, this.base)))
   }
 
-  private record(word: string): void {
+  protected record(word: string): void {
     if (this.program.length >= LINES) return fail('MEMORY FULL')
     if (word.startsWith('LBL ') && this.program.includes(word)) return fail('DUPLICAT. LBL')
     this.program.splice(this.pc++, 0, word)
@@ -407,7 +407,7 @@ export class Calculator32 {
   // Running.
 
   /** Carries out a word from the keyboard: recorded in program mode, done otherwise. */
-  run(word: string): void {
+  protected run(word: string): void {
     this.finishNumber()
     const editing = ['CLVARS', 'CLΣ'].includes(word) ? false : this.programMode
     if (editing && !/^(GTO\.|FIX\.)/.test(word)) return this.record(word)
@@ -428,7 +428,7 @@ export class Calculator32 {
     this.execute(word)
   }
 
-  private runStop(): void {
+  protected runStop(): void {
     this.finishNumber()
     if (this.programMode) return this.record('STOP')
     if (this.input !== null) {
@@ -441,7 +441,7 @@ export class Calculator32 {
   }
 
   /** ▼ and ▲: move through the program, or run it one line at a time. */
-  private step1(back: boolean): void {
+  protected step1(back: boolean): void {
     this.finishNumber()
     const n = this.program.length
     if (back) this.pc = this.pc === 0 ? n : this.pc - 1
@@ -470,7 +470,7 @@ export class Calculator32 {
     return true
   }
 
-  private advance(): void {
+  protected advance(): void {
     const word = this.program[this.pc]
     if (word === undefined) {
       this.running = false
@@ -505,45 +505,45 @@ export class Calculator32 {
     this.execute(word)
   }
 
-  private find(name: string): number {
+  protected find(name: string): number {
     const label = name === '(i)' ? this.indirect() : name
     const at = this.program.indexOf(`LBL ${label}`)
     return at >= 0 ? at : fail('NONEXISTENT')
   }
 
-  private indirect(): string {
+  protected indirect(): string {
     const i = Math.trunc(Math.abs(this.vars.i ?? 0))
     return i >= 1 && i <= 26 ? String.fromCharCode(64 + i) : i === 27 ? 'i' : fail('INVALID (i)')
   }
 
-  private skip(passed: boolean): void {
+  protected skip(passed: boolean): void {
     if (!this.running) this.message = passed ? 'YES' : 'NO'
     else if (!passed) this.pc++
   }
 
   // Operations.
 
-  private raise(): void {
+  protected raise(): void {
     this.t = this.z
     this.z = this.y
     this.y = this.x
   }
 
-  private put(v: number): void {
+  protected put(v: number): void {
     const checked = check(v)
     if (this.lift) this.raise()
     this.x = checked
     this.lift = true
   }
 
-  private one(v: number): void {
+  protected one(v: number): void {
     const checked = check(v)
     this.lastX = this.x
     this.x = checked
     this.lift = true
   }
 
-  private two(v: number): void {
+  protected two(v: number): void {
     const checked = check(v)
     this.lastX = this.x
     this.x = checked
@@ -552,7 +552,7 @@ export class Calculator32 {
     this.lift = true
   }
 
-  private pair(x: number, y: number): void {
+  protected pair(x: number, y: number): void {
     const [a, b] = [check(x), check(y)]
     this.lastX = this.x
     this.x = a
@@ -560,15 +560,15 @@ export class Calculator32 {
     this.lift = true
   }
 
-  private radians(a: number): number {
+  protected radians(a: number): number {
     return this.angle === 'DG' ? (a * Math.PI) / 180 : this.angle === 'GR' ? (a * Math.PI) / 200 : a
   }
 
-  private angleOf(r: number): number {
+  protected angleOf(r: number): number {
     return this.angle === 'DG' ? (r * 180) / Math.PI : this.angle === 'GR' ? (r * 200) / Math.PI : r
   }
 
-  private trig(name: string, a: number): number {
+  protected trig(name: string, a: number): number {
     const quarter = this.angle === 'DG' ? 90 : this.angle === 'GR' ? 100 : null
     if (quarter !== null && a % quarter === 0) {
       const q = (((a / quarter) % 4) + 4) % 4
@@ -580,21 +580,21 @@ export class Calculator32 {
     return name === 'SIN' ? Math.sin(r) : name === 'COS' ? Math.cos(r) : Math.tan(r)
   }
 
-  private data(min: number) {
+  protected data(min: number) {
     const s = this.sums
     if (s.n < min) return fail('STAT ERROR')
     const { n } = s
     return { ...s, dx: n * s.xx - s.x * s.x, dy: n * s.yy - s.y * s.y, dxy: n * s.xy - s.x * s.y }
   }
 
-  private line(): { m: number; b: number } {
+  protected line(): { m: number; b: number } {
     const d = this.data(2)
     if (d.dx <= 0) return fail('STAT ERROR')
     const m = d.dxy / d.dx
     return { m, b: (d.y - m * d.x) / d.n }
   }
 
-  private accumulate(sign: 1 | -1): void {
+  protected accumulate(sign: 1 | -1): void {
     const { x, y, sums: s } = this
     s.n += sign
     s.x = check(s.x + sign * x)
@@ -607,11 +607,11 @@ export class Calculator32 {
     this.lift = false
   }
 
-  private variable(name: string): string {
+  protected variable(name: string): string {
     return name === '(i)' ? this.indirect() : name
   }
 
-  private execute(word: string): void {
+  protected execute(word: string): void {
     const space = word.indexOf(' ')
     const op = space < 0 ? word : word.slice(0, space)
     const arg = space < 0 ? '' : word.slice(space + 1)
@@ -769,7 +769,7 @@ export class Calculator32 {
     }
   }
 
-  private count(up: boolean, name: string): void {
+  protected count(up: boolean, name: string): void {
     const v = this.vars[name] ?? 0
     const whole = Math.trunc(v)
     const digits = Math.abs(v - whole).toFixed(5).slice(2)
@@ -783,7 +783,7 @@ export class Calculator32 {
   }
 
   /** Complex arithmetic: z1 is Z + iT, and z2 (or the only operand) is X + iY. */
-  private complex(op: string): void {
+  protected complex(op: string): void {
     const a: C = [this.x, this.y]
     const b: C = [this.z, this.t]
     let v: C
@@ -812,7 +812,7 @@ export class Calculator32 {
   // SOLVE and integration.
 
   /** Runs the current function with `name` set to `value`, and returns X at its end. */
-  private evaluate(name: string, value: number): number {
+  protected evaluate(name: string, value: number): number {
     const kept = { pc: this.pc, returns: this.returns, running: this.running }
     this.vars[name] = value
     this.returns = []
@@ -830,7 +830,7 @@ export class Calculator32 {
     return result
   }
 
-  private iterate(work: () => void): void {
+  protected iterate(work: () => void): void {
     if (this.solving) return fail('SOLVE(SOLVE)')
     if (!this.fn) return fail('SELECT FN')
     this.solving = true
@@ -845,7 +845,7 @@ export class Calculator32 {
     }
   }
 
-  private solve(name: string): void {
+  protected solve(name: string): void {
     this.iterate(() => {
       const f = (v: number) => this.evaluate(name, v)
       let a = this.vars[name] ?? 0
@@ -887,7 +887,7 @@ export class Calculator32 {
     })
   }
 
-  private integrate(name: string): void {
+  protected integrate(name: string): void {
     this.iterate(() => {
       const lower = this.y
       const upper = this.x
@@ -920,12 +920,12 @@ export class Calculator32 {
     })
   }
 
-  private clearProgram(): void {
+  protected clearProgram(): void {
     this.program = []
     this.pc = 0
   }
 
-  private clearAll(): void {
+  protected clearAll(): void {
     this.clearProgram()
     this.vars = {}
     this.sums = zeroSums()
@@ -945,7 +945,7 @@ export class Calculator32 {
   }
 
   /** The words for a program line, with its label and number. */
-  private listing(at: number): string {
+  protected listing(at: number): string {
     if (at === 0) return 'PRGM TOP'
     let start = at - 1
     while (start > 0 && !this.program[start]!.startsWith('LBL ')) start--

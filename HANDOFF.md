@@ -23,7 +23,8 @@ Add every remaining HP RPN and RPL calculator to the web site, one page per mode
 - [x] 5g. 91: `web/src/engine91/` maps onto the 34C engine; tape in `classic/tape.ts`.
 - [x] 5h. 92: `web/src/engine92/` (TVM, schedules, NPV/IRR, bonds; no notes).
 - [x] 5i. 32S done: web/src/engine32 (words + menus), p32. Desktops 91/92/97 and 19C also done.
-- [ ] 5j. 32SII, then 33s, 35s, 42S NEXT: web/src/engineNN/calculator.ts + test, src/pNN/main.ts, NN/index.html, vite.config.ts MODELS.
+- [x] 5j. 32SII done: web/src/engine32sii (extends engine32: equations, fractions, units), p32sii.
+- [ ] 5k. 33s, then 35s, 42S NEXT: same file pattern (engineNN, pNN, NN/index.html, vite.config.ts MODELS).
 - [ ] 6. 32S-42S, 12C Platinum and business models; RPL last.
 
 ## Test command
