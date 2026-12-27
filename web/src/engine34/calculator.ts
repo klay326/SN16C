@@ -131,6 +131,8 @@ export class Calculator34 extends Calculator25 {
   private held: Key34[] = []
   private code: number | null = null
   private peek: 'mant' | 'mem' | null = null
+  /** The first of the six statistics registers. */
+  protected statBase = 0
   /** True while SOLVE or integration is running the program. */
   private solving = false
 
@@ -361,7 +363,7 @@ export class Calculator34 extends Calculator25 {
         this.index = 0
         break
       case 'clsum':
-        this.memory.fill(0, 0, 6)
+        this.memory.fill(0, this.statBase, this.statBase + 6)
         this.x = this.y = this.z = this.t = 0
         break
       case 'sf': this.flags[Number(arg)] = true; break
@@ -443,9 +445,10 @@ export class Calculator34 extends Calculator25 {
   // Statistics, kept in R0 to R5.
 
   private sum(sign: 1 | -1): void {
-    if (this.registerCount < 6) return this.error34(4)
+    const base = this.statBase
+    if (this.registerCount < base + 6) return this.error34(4)
     const { x, y, memory: m } = this
-    const add = (i: number, v: number) => (m[i] = cap(m[i]! + sign * v))
+    const add = (i: number, v: number) => (m[base + i] = cap(m[base + i]! + sign * v))
     add(0, 1)
     add(1, x)
     add(2, x * x)
@@ -453,12 +456,12 @@ export class Calculator34 extends Calculator25 {
     add(4, y * y)
     add(5, x * y)
     this.lastX = x
-    this.x = m[0]!
+    this.x = m[base]!
     this.lift = false
   }
 
   private sums() {
-    const [n, sx, sxx, sy, syy, sxy] = this.memory as [number, number, number, number, number, number]
+    const [n, sx, sxx, sy, syy, sxy] = this.memory.slice(this.statBase) as [number, number, number, number, number, number]
     return { n, sx, sy, dx: n * sxx - sx * sx, dy: n * syy - sy * sy, dxy: n * sxy - sx * sy }
   }
 
