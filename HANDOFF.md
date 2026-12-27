@@ -19,7 +19,8 @@ Add every remaining HP RPN and RPL calculator to the web site, one page per mode
 - [x] 5c. 37E, 38E/C: `web/src/engine3xf/` wraps engine12c. Fixed 12C CLEAR PRGM in run mode (web only).
 - [x] 5d. 34C: `web/src/engine34/` (labels, flags, I, SOLVE, integrate).
 - [x] 5e. 19C: `web/src/engine19/` (29C plus paper tape).
-- [ ] 5f. 97 (67 plus tape) NEXT; then 91, 92.; desktops 91, 92, 97; 19C.
+- [x] 5f. 97: `web/src/engine97/` maps its keys onto the 67 engine, plus tape.
+- [ ] 5g. 91 and 92 (desktop printing; business) NEXT.; desktops 91, 92, 97; 19C.
 - [ ] 6. 32S-42S, 12C Platinum and business models; RPL last.
 
 ## Test command

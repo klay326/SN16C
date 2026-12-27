@@ -187,7 +187,7 @@ export class Calculator67 {
   private lift = false
   private keys: Key67[] = []
   private returns: number[] = []
-  private frames: Frame[] = []
+  protected frames: Frame[] = []
 
   /** The prefix key waiting for the rest of its sequence. */
   get armed(): Key67 | null {
@@ -277,7 +277,7 @@ export class Calculator67 {
     this.running = false
   }
 
-  private execute(command: Command, inProgram: boolean, at = 0): void {
+  protected execute(command: Command, inProgram: boolean, at = 0): void {
     const { op, arg = '' } = command
     const digit = digitOf(op as Key67)
     if (digit !== null) {
