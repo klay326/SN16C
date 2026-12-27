@@ -28,6 +28,8 @@ export interface ClassicHost<K extends string> {
   keyboard: Record<string, K>
   keyboardHelp: string
   press(key: K): void
+  /** A model with its own display draws it here instead of the LED window. */
+  screen?: { el: HTMLElement; render(): void }
   display(): { mantissa: string; exponent: string; blinking: boolean }
   stack: { names: string[]; values(): string[] }
   reset(): void
@@ -94,7 +96,8 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
 
   const window_ = document.createElement('div')
   window_.className = 'classic-window'
-  window_.appendChild(led.el)
+  window_.appendChild(host.screen?.el ?? led.el)
+  if (host.screen) window_.classList.add('own-screen')
   const plate = document.createElement('div')
   plate.className = 'classic-plate'
   plate.textContent = host.model
@@ -172,8 +175,11 @@ export function mountClassic<K extends string>(host: ClassicHost<K>): void {
   toggle.addEventListener('click', () => setPanel(!stage.classList.contains('stack-open')))
 
   function render(): void {
-    const d = host.display()
-    led.update(d.mantissa, d.exponent, d.blinking, d.blinking ? 'Error' : `${d.mantissa} ${d.exponent}`.trim())
+    if (host.screen) host.screen.render()
+    else {
+      const d = host.display()
+      led.update(d.mantissa, d.exponent, d.blinking, d.blinking ? 'Error' : `${d.mantissa} ${d.exponent}`.trim())
+    }
     panel.update(host.info?.() ?? '', host.stack.values())
     const armed = host.armed?.() ?? null
     for (const [key, b] of buttons) b.classList.toggle('armed', key === armed)
