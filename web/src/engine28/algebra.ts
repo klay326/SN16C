@@ -120,33 +120,95 @@ export function simplify(node: Node): Node {
   return { f: node.f, a }
 }
 
-/** Gathers like terms of a sum, as COLCT does for simple polynomials. */
+interface Factor { base: Node; power: number }
+interface Term { k: number; factors: Factor[] }
+
+const tidyNumber = (v: number) => Number(v.toPrecision(12))
+
+function addFactor(factors: Factor[], base: Node, power: number): void {
+  const found = factors.find((f) => same(f.base, base))
+  if (!found) factors.push({ base, power })
+  else if ((found.power += power) === 0) factors.splice(factors.indexOf(found), 1)
+}
+
+/** A product as one coefficient and a list of bases with their powers. */
+function term(node: Node): Term {
+  const out: Term = { k: 1, factors: [] }
+  const visit = (n: Node, power: number): void => {
+    if ('n' in n) {
+      if (n.n !== 0 || power > 0) return void (out.k *= n.n ** power)
+      return addFactor(out.factors, n, power)
+    }
+    if ('v' in n) return addFactor(out.factors, n, power)
+    const [a, b] = n.a as [Node, Node]
+    if (n.f === '*') { visit(a, power); return visit(b, power) }
+    if (n.f === '/') { visit(a, power); return visit(b, -power) }
+    if (n.f === 'neg') { out.k *= (-1) ** power; return visit(a, power) }
+    if (n.f === 'SQ') return visit(a, 2 * power)
+    if (n.f === 'INV') return visit(a, -power)
+    if (n.f === '^' && 'n' in b && Number.isInteger(b.n)) return visit(a, b.n * power)
+    addFactor(out.factors, collect(n), power)
+  }
+  const inner = (n: Node): Node => ('f' in n && (n.f === '+' || n.f === '-') ? collect(n) : n)
+  // A sum inside a product stays together, collected within itself.
+  const spread = (n: Node, power: number): void => {
+    if ('f' in n && (n.f === '+' || n.f === '-')) {
+      const c = inner(n)
+      if ('f' in c && (c.f === '+' || c.f === '-')) return addFactor(out.factors, c, power)
+      return visit(c, power)
+    }
+    if ('f' in n && (n.f === '*' || n.f === '/')) {
+      spread(n.a[0]!, power)
+      return spread(n.a[1]!, n.f === '/' ? -power : power)
+    }
+    visit(n, power)
+  }
+  spread(node, 1)
+  out.k = tidyNumber(out.k)
+  return out
+}
+
+function product({ k, factors }: Term): Node {
+  const part = (list: Factor[]) =>
+    list.reduce<Node | null>((out, { base, power }) => {
+      const p = Math.abs(power)
+      const node = p === 1 ? base : call('^', base, num(p))
+      return out === null ? node : call('*', out, node)
+    }, null)
+  const top = part(factors.filter((f) => f.power > 0))
+  const bottom = part(factors.filter((f) => f.power < 0))
+  const size = Math.abs(k)
+  let node: Node = top === null ? num(size) : size === 1 ? top : call('*', num(size), top)
+  if (bottom) node = call('/', node, bottom)
+  return k < 0 ? ('n' in node ? num(-node.n) : call('neg', node)) : node
+}
+
+/** Gathers like terms and like factors, as COLCT does. */
 export function collect(node: Node): Node {
   if (!('f' in node)) return node
   if (node.f === '=') return call('=', collect(node.a[0]!), collect(node.a[1]!))
-  if (node.f !== '+' && node.f !== '-' && node.f !== 'neg') return simplify({ f: node.f, a: node.a.map(collect) })
-  const terms: { factor: number; rest: Node | null }[] = []
-  const add = (n: Node, sign: number) => {
+  if (!['+', '-', 'neg', '*', '/', '^', 'SQ', 'INV'].includes(node.f)) return simplify({ f: node.f, a: node.a.map(collect) })
+  if (node.f === '^' && !('n' in node.a[1]! && Number.isInteger(node.a[1].n))) return simplify({ f: node.f, a: node.a.map(collect) })
+  const terms: Term[] = []
+  const add = (n: Node, sign: number): void => {
     if ('f' in n && (n.f === '+' || n.f === '-')) {
       add(n.a[0]!, sign)
       return add(n.a[1]!, n.f === '-' ? -sign : sign)
     }
     if ('f' in n && n.f === 'neg') return add(n.a[0]!, -sign)
-    let factor = sign
-    let rest: Node | null = collect(n)
-    if ('n' in rest) [factor, rest] = [sign * rest.n, null]
-    else if ('f' in rest && rest.f === '*' && 'n' in rest.a[0]!) [factor, rest] = [sign * rest.a[0].n, rest.a[1]!]
-    const found = terms.find((t) => (t.rest === null ? rest === null : rest !== null && same(t.rest, rest)))
-    if (found) found.factor += factor
-    else terms.push({ factor, rest })
+    const next = term(n)
+    next.k *= sign
+    const key = (t: Term) => JSON.stringify(t.factors.map((f) => JSON.stringify(f)).sort())
+    const found = terms.find((t) => key(t) === key(next))
+    if (found) found.k = tidyNumber(found.k + next.k)
+    else terms.push(next)
   }
   add(node, 1)
   let out: Node | null = null
-  for (const { factor, rest } of terms) {
-    if (factor === 0) continue
-    const size: number = out === null ? factor : Math.abs(factor)
-    const term: Node = rest === null ? num(size) : size === 1 ? rest : size === -1 ? call('neg', rest) : call('*', num(size), rest)
-    out = out === null ? term : call(factor < 0 ? '-' : '+', out, term)
+  for (const t of terms) {
+    if (t.k === 0) continue
+    if (out === null) out = product(t)
+    else out = call(t.k < 0 ? '-' : '+', out, product({ ...t, k: Math.abs(t.k) }))
   }
   return out ?? num(0)
 }

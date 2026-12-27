@@ -42,29 +42,44 @@ export function parseLine(text: string, words: Words, modes: Modes): Obj[] {
       out.push(one())
     }
   }
-  const vector = (): number[] | number[][] => {
+  const complex = (): [number, number] => {
+    const parts = until(')').split(modes.comma ? ';' : ',').map((p) => toNumber(p.trim()))
+    const [re, im] = parts
+    return parts.length === 2 && re != null && im != null ? [re, im] : bad()
+  }
+  type Row = [number, number, boolean][]
+  /** A row of numbers, real or complex, up to its closing bracket. */
+  const row = (): Row => {
+    const out: Row = []
+    for (;;) {
+      skip()
+      if (at >= text.length) return out.length ? out : bad()
+      if (text[at] === ']') {
+        at++
+        return out.length ? out : bad()
+      }
+      if (text[at] === '(') {
+        at++
+        out.push([...complex(), true])
+      } else out.push([toNumber(word()) ?? bad(), 0, false])
+    }
+  }
+  const vector = (): Obj => {
     skip()
-    if (text[at] === '[') {
-      const rows: number[][] = []
+    let rows: Row[]
+    const matrix = text[at] === '['
+    if (matrix) {
+      rows = []
       while (text[at] === '[') {
         at++
-        rows.push(vector() as number[])
+        rows.push(row())
         skip()
       }
       if (text[at] === ']') at++
       if (rows.some((r) => r.length !== rows[0]!.length)) bad()
-      return rows
-    }
-    const row: number[] = []
-    for (;;) {
-      skip()
-      if (at >= text.length) return row.length ? row : bad()
-      if (text[at] === ']') {
-        at++
-        return row.length ? row : bad()
-      }
-      row.push(toNumber(word()) ?? bad())
-    }
+    } else rows = [row()]
+    const part = (k: 0 | 1) => (matrix ? rows.map((r) => r.map((x) => x[k])) : rows[0]!.map((x) => x[k]))
+    return rows.some((r) => r.some((x) => x[2])) ? { t: 'arr', v: part(0), im: part(1) } : { t: 'arr', v: part(0) }
   }
   const word = () => {
     const start = at
@@ -95,13 +110,12 @@ export function parseLine(text: string, words: Words, modes: Modes): Obj[] {
     }
     if (c === '[') {
       at++
-      return { t: 'arr', v: vector() }
+      return vector()
     }
     if (c === '(') {
       at++
-      const parts = until(')').split(modes.comma ? ';' : ',').map((p) => toNumber(p.trim()))
-      const [re, im] = parts
-      return parts.length === 2 && re != null && im != null ? { t: 'cplx', re, im } : bad()
+      const [re, im] = complex()
+      return { t: 'cplx', re, im }
     }
     if (c === '#') {
       at++

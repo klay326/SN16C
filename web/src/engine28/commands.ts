@@ -4,6 +4,7 @@ import { call, collect, derivative, expand, names, num, simplify, type Node } fr
 import { real, type Obj } from './objects'
 import type { Calculator28 } from './calculator'
 import { matrix } from './matrix'
+import { arrayFunction, arrayOperator, entries, fromEntries } from './cmatrix'
 
 export class Fault extends Error {}
 export const fail = (message: string): never => {
@@ -152,13 +153,7 @@ export const algebraic = (n: Node): Obj => ({ t: 'alg', v: n })
 function one(c: Calculator28, name: string, o: Obj): Obj {
   const s = symbolic(o)
   if (s) return algebraic(name === 'NEG' ? call('neg', s) : call(name, s))
-  if (o.t === 'arr') {
-    if (name === 'NEG') return { t: 'arr', v: matrix.map(o.v, (x) => -x) }
-    if (name === 'INV') return { t: 'arr', v: matrix.inverse(o.v) }
-    if (name === 'SQ') return { t: 'arr', v: matrix.times(o.v, o.v) }
-    if (name === 'ABS') return out(matrix.norm(o.v))
-    return badType()
-  }
+  if (o.t === 'arr') return arrayFunction(name, o)
   if (o.t === 'cplx') return complexFunction(c, name, [o.re, o.im])
   if (o.t === 'bin') {
     if (name === 'NEG') return c.binary(-BigInt(o.v))
@@ -224,20 +219,7 @@ function two(c: Calculator28, name: string, y: Obj, x: Obj): Obj {
     const b = node(x)
     return algebraic(call(name, a, b))
   }
-  if (y.t === 'arr' || x.t === 'arr') {
-    if (y.t === 'arr' && x.t === 'arr') {
-      if (name === '+' || name === '-') return { t: 'arr', v: matrix.zip(y.v, x.v, TWO[name]!) }
-      if (name === '*') return { t: 'arr', v: matrix.times(y.v, x.v) }
-      if (name === '/') return { t: 'arr', v: matrix.solve(x.v, y.v) }
-      return badType()
-    }
-    const array = y.t === 'arr' ? y : (x as { t: 'arr'; v: number[] | number[][] })
-    const scalar = y.t === 'arr' ? x : y
-    if (scalar.t !== 'real') return badType()
-    if (name === '*') return { t: 'arr', v: matrix.map(array.v, (v) => v * scalar.v) }
-    if (name === '/' && y.t === 'arr') return { t: 'arr', v: matrix.map(array.v, (v) => TWO['/']!(v, scalar.v)) }
-    return badType()
-  }
+  if (y.t === 'arr' || x.t === 'arr') return arrayOperator(name, y, x)
   if (y.t === 'bin' || x.t === 'bin') {
     const whole = (o: Obj) => (o.t === 'bin' ? BigInt(o.v) : o.t === 'real' ? BigInt(Math.trunc(Math.abs(o.v))) : badType())
     const a = whole(y)
@@ -298,10 +280,11 @@ const TESTS: Record<string, (y: number, x: number) => boolean> = {
 export const COMMANDS: Record<string, Command> = {}
 const define = (name: string, command: Command) => (COMMANDS[name] = command)
 
-for (const name of ONE) define(name, (c) => c.push(one(c, name, c.pop())))
+const value = (c: Calculator28, o: Obj): Obj => (!c.flag(36) && symbolic(o) ? c.settle(c.reduce(symbolic(o)!, 0)) : o)
+for (const name of ONE) define(name, (c) => c.push(one(c, name, value(c, c.pop()))))
 for (const name of BOTH) define(name, (c) => {
   const [y, x] = c.take(2) as [Obj, Obj]
-  c.push(two(c, name, y, x))
+  c.push(two(c, name, value(c, y), value(c, x)))
 })
 for (const [name, test] of Object.entries(TESTS)) define(name, (c) => {
   const [y, x] = c.take(2) as [Obj, Obj]
@@ -385,11 +368,6 @@ define('→STR', (c) => {
   const o = c.pop()
   c.push(o.t === 'str' ? o : { t: 'str', v: c.format(o) })
 })
-define('STR→', (c) => {
-  const o = c.pop()
-  if (o.t !== 'str') return badType()
-  c.execute(c.parse(o.v))
-})
 define('CHR', (c) => c.push({ t: 'str', v: String.fromCharCode(c.integer() & 255) }))
 define('NUM', (c) => {
   const o = c.pop()
@@ -429,16 +407,12 @@ function place(index: Obj, o: Obj): number {
 }
 function element(o: Obj, at: number): Obj {
   if (o.t === 'list') return o.v[at]!
-  if (o.t === 'arr') return real(matrix.flat(o.v)[at]!)
+  if (o.t === 'arr') return entries(o)[at]!
   return badType()
 }
 function replaced(o: Obj, at: number, value: Obj): Obj {
   if (o.t === 'list') return { t: 'list', v: o.v.map((x, i) => (i === at ? value : x)) }
-  if (o.t === 'arr' && value.t === 'real') {
-    const flat = matrix.flat(o.v)
-    flat[at] = value.v
-    return { t: 'arr', v: matrix.shaped(flat, matrix.size(o.v)) }
-  }
+  if (o.t === 'arr' && (value.t === 'real' || value.t === 'cplx')) return fromEntries(entries(o).map((x, i) => (i === at ? value : x)), matrix.size(o.v))
   return badType()
 }
 define('GET', (c) => {
@@ -452,45 +426,6 @@ define('PUT', (c) => {
   const result = replaced(source, place(index, source), value)
   if (o.t === 'name') c.store(o.v, result)
   else c.push(result)
-})
-
-// Arrays.
-const dimensions = (o: Obj): number[] => (o.t === 'list' ? o.v.map((x) => (x.t === 'real' && x.v >= 1 && x.v <= 100 ? Math.round(x.v) : fail('Bad Argument Value'))) : o.t === 'real' ? [Math.round(o.v)] : badType())
-define('→ARRY', (c) => {
-  const shape = dimensions(c.pop())
-  const items = c.take(shape.reduce((a, b) => a * b, 1))
-  c.push({ t: 'arr', v: matrix.shaped(items.map((o) => (o.t === 'real' ? o.v : badType())), shape) })
-})
-define('ARRY→', (c) => {
-  const o = c.pop()
-  if (o.t !== 'arr') return badType()
-  c.push(...matrix.flat(o.v).map(real), { t: 'list', v: matrix.size(o.v).map(real) })
-})
-const array = (c: Calculator28) => {
-  const o = c.pop()
-  return o.t === 'arr' ? o.v : badType()
-}
-define('DET', (c) => c.push(out(matrix.determinant(array(c)))))
-define('TRN', (c) => c.push({ t: 'arr', v: matrix.transpose(array(c)) }))
-define('RNRM', (c) => c.push(out(matrix.rowNorm(array(c)))))
-define('CNRM', (c) => c.push(out(matrix.rowNorm(matrix.transpose(array(c))))))
-define('DOT', (c) => {
-  const b = array(c)
-  c.push(out(matrix.dot(array(c), b)))
-})
-define('CROSS', (c) => {
-  const b = array(c)
-  c.push({ t: 'arr', v: matrix.cross(array(c), b) })
-})
-define('CON', (c) => {
-  const value = c.number()
-  const shape = dimensions(c.pop())
-  c.push({ t: 'arr', v: matrix.shaped(Array(shape.reduce((a, b) => a * b, 1)).fill(value), shape) })
-})
-define('IDN', (c) => {
-  const n = c.integer()
-  if (n < 1 || n > 100) return fail('Bad Argument Value')
-  c.push({ t: 'arr', v: Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => Number(i === j))) })
 })
 
 // Complex numbers.
@@ -536,11 +471,7 @@ define('RDZ', (c) => {
   const x = Math.abs(c.number())
   c.seed = (Math.floor((x || Date.now()) * 1e6) % 2147483646) + 1
 })
-define('MAXR', (c) => c.push(real(9.99999999999e307)))
-define('MINR', (c) => c.push(real(1e-307)))
-define('π', (c) => c.push(out(Math.PI)))
-define('e', (c) => c.push(out(Math.E)))
-define('i', (c) => c.push({ t: 'cplx', re: 0, im: 1 }))
+for (const name of ['π', 'e', 'i', 'MAXR', 'MINR']) define(name, (c) => c.push(c.constant(name)!))
 
 // Binary.
 for (const base of ['DEC', 'HEX', 'OCT', 'BIN'] as const) define(base, (c) => void (c.modes.base = base))

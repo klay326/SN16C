@@ -1,6 +1,11 @@
 // Examples and behaviour from the HP-28S Owner's Manual.
 import { describe, expect, it } from 'vitest'
 import { Calculator28 } from './calculator'
+import { parse, UNITS } from './units'
+
+const settle = (c: Calculator28) => {
+  for (let i = 0; i < 1000 && c.task; i++) c.resume()
+}
 
 /** Types a command line and presses ENTER. */
 function enter(line: string, c = new Calculator28()): Calculator28 {
@@ -71,6 +76,27 @@ describe('objects', () => {
   })
 })
 
+describe('complex arrays and distributions', () => {
+  it('does arithmetic on complex matrices', () => {
+    expect(show('[[(0,1) 0][0 2]] INV')).toBe('[[ (0,-1) (0,0) ] [ (0,0) (.5,0) ]]')
+    expect(show('[[(0,1) 0][0 2]] DET')).toBe('(0,2)')
+    expect(show('[(1,2) 3] 2 *')).toBe('[ (2,4) (6,0) ]')
+    expect(show('[1 2] [3 4] R→C CONJ')).toBe('[ (1,-3) (2,-4) ]')
+    expect(all(enter('[(1,2)] C→R'))).toEqual(['[ 1 ]', '[ 2 ]'])
+  })
+  it('steps through elements and redimensions', () => {
+    expect(all(enter('[1 2] 2 GETI'))).toEqual(['[ 1 2 ]', '1', '2'])
+    expect(show('[1 2 3 4] {2 3} RDM')).toBe('[[ 1 2 3 ] [ 4 0 0 ]]')
+    expect(show('[5 11] [[1 2][3 4]] [1 2] RSD')).toBe('[ 0 0 ]')
+  })
+  it('gives upper-tail probabilities', () => {
+    expect(Number(show('0 1 1.96 UTPN'))).toBeCloseTo(0.0249978951, 8)
+    expect(Number(show('2 5.991464547 UTPC'))).toBeCloseTo(0.05, 8)
+    expect(Number(show('10 2.228138852 UTPT'))).toBeCloseTo(0.025, 8)
+    expect(Number(show('2 10 4.102821015 UTPF'))).toBeCloseTo(0.05, 8)
+  })
+})
+
 describe('variables and algebra', () => {
   it('stores, recalls and purges', () => {
     const c = enter("133 'VOL' STO 151 'VOL' STO VOL")
@@ -99,6 +125,99 @@ describe('variables and algebra', () => {
   })
 })
 
+describe('symbolic tools', () => {
+  it('collects like factors and terms', () => {
+    expect(show("'1+2+LOG(10)' COLCT")).toBe("'3+LOG(10)'")
+    expect(show("'X*X^2+2*X^3' COLCT")).toBe("'3*X^3'")
+    expect(show("'A*B-B*A' COLCT")).toBe('0')
+  })
+  it('isolates and solves quadratics', () => {
+    expect(show("'A*(X+3)-B=C' 'X' ISOL")).toBe("'(C+B)/A-3'")
+    expect(show("34 SF 'X^2=9' 'X' ISOL →NUM")).toBe('3')
+    expect(show("'X^2=9' 'X' ISOL")).toBe("'s1*√(9)'")
+    expect(show("'X^2-5*X+6' 'X' QUAD 1 's1' STO EVAL")).toBe('3')
+  })
+  it('makes Taylor series', () => {
+    expect(show("RAD 'SIN(X)' 'X' 3 TAYLR")).toBe("'X-.166666666667*X^3'")
+    expect(show("'EXP(X)' 'X' 2 TAYLR 1 'X' STO EVAL")).toBe('2.5')
+  })
+  it('takes expressions apart', () => {
+    expect(show("'(A+B)*C' 2 EXGET")).toBe("'A+B'")
+    expect(show("'(A+B)*C' 2 OBGET")).toBe('{ + }')
+    expect(show("'A*B' 3 { C } OBSUB")).toBe("'A*C'")
+    expect(show("'(A+B)*C' 2 'E^F' EXSUB")).toBe("'E^F*C'")
+    expect(show("'Y+1' 'Z' STO 'X*2' 'Y' STO 'Z' 'X' SHOW")).toBe("'X*2+1'")
+  })
+  it('edits with FORM', () => {
+    const c = enter("'A*B+A*C' FORM")
+    const pick = (label: string) => {
+      for (let i = 0; i < 6; i++) {
+        const at = c.labels().findIndex((e) => e.label === label)
+        if (at >= 0) return c.menuKey(at)
+        c.press('next')
+      }
+      throw new Error(`no ${label}`)
+    }
+    for (let i = 0; i < 3; i++) pick('[→]')
+    pick('←M')
+    c.press('on')
+    expect(top(c)).toBe("'A*(B+C)'")
+  })
+})
+
+describe('units, catalogs and printer', () => {
+  it('converts units', () => {
+    expect(all(enter("15 '°C' '°F' CONVERT"))).toEqual(['59', "'°F'"])
+    expect(all(enter('40 "in" "mm" CONVERT DROP'))).toEqual(['1016'])
+    expect(Number(show('1 "mph" "ft/s" CONVERT DROP'))).toBeCloseTo(1.46666666667, 9)
+    expect(enter('1 "m" "s" CONVERT').message).toEqual(['CONVERT Error:', 'Inconsistent Units'])
+    expect(show("{ 3 \"ft\" } 'YARD' STO 2 \"YARD\" \"ft\" CONVERT DROP")).toBe('6')
+  })
+  it('has every unit in the table parse', () => {
+    for (const u of UNITS) expect(() => parse(null, u.name), u.name).not.toThrow()
+  })
+  it('opens the catalogs', () => {
+    const c = new Calculator28()
+    c.press('shift')
+    c.press('L:Q')
+    c.press('L:S')
+    expect(c.app?.rows?.(c)[0]).toBe('SAME')
+    c.menuKey(4)
+    expect(c.line).toBe('SAME')
+  })
+  it('prints', () => {
+    const c = enter('2 3 PRST')
+    expect(c.paper).toEqual(['2: 2', '1: 3'])
+    enter('33 SF "AB" PR1 DROP "CD" PR1 CR', c)
+    expect(c.paper.slice(-1)).toEqual(['ABCD'])
+  })
+})
+
+describe('plotting', () => {
+  const lit = (c: Calculator28, col: number, row: number) => c.pixels![row * 137 + col]
+  it('plots the current equation and digitizes it', () => {
+    const c = enter("RAD 'SIN(X)' STEQ")
+    c.press('shift')
+    c.press('solv')
+    c.menuKey(5)
+    expect(c.pixels).not.toBeNull()
+    expect(c.labels().map((e) => e.label)).toEqual(['INS', 'DEL', '▲', '▼', '◄', '►'])
+    expect(lit(c, 0, 16)).toBe(1) // the x axis
+    expect(lit(c, 84, 6)).toBe(1) // the crest near π/2
+    c.menuKey(0)
+    expect(top(c)).toBe('(0,0)')
+    c.press('on')
+    expect(c.pixels).toBeNull()
+  })
+  it('changes the window and plots data', () => {
+    expect(show('(1,1) CENTR PPAR')).toBe('{ (-5.8,-.55) (7.8,2.55)  1 (0,0) }')
+    const c = enter('[[1 1][2 4][3 9]] STOΣ SCLΣ DRWΣ')
+    expect(lit(c, 0, 31)).toBe(1)
+    expect(lit(c, 136, 0)).toBe(1)
+    expect(Array.from(enter('DRWΣ LCD→ CLLCD →LCD', c).pixels!)).toContain(1)
+  })
+})
+
 describe('programs', () => {
   it('stores and runs one by name', () => {
     expect(show("« DUP * » 'SQUARE' STO 7 SQUARE")).toBe('49')
@@ -115,8 +234,45 @@ describe('programs', () => {
     expect(all(enter("9 4 « → x y « x y + x y - » » EVAL"))).toEqual(['13', '5'])
     expect(show("« → x 'INV(TAN(x))' » 'COT' STO 45 COT")).toBe('1')
   })
-  it('stops a loop that never ends', () => {
-    expect(enter('DO UNTIL 0 END').message).toEqual(['Program Too Long'])
+  it('runs a long loop in slices and stops it on ON', () => {
+    const c = enter('DO UNTIL 0 END')
+    expect(c.task).not.toBeNull()
+    c.resume()
+    c.press('on')
+    expect(c.task).toBeNull()
+    const d = enter('0 1 100000 FOR n n + NEXT')
+    settle(d)
+    expect(top(d)).toBe('5000050000')
+  })
+  it('halts, steps and continues', () => {
+    const c = enter('« 1 HALT 2 3 + » EVAL')
+    expect(all(c)).toEqual(['1'])
+    expect(c.annunciators).toContain('○')
+    enter('SST', c)
+    expect(c.message).toEqual(['SST: 2'])
+    expect(all(c)).toEqual(['1', '2'])
+    enter('CONT', c)
+    expect(all(c)).toEqual(['1', '5'])
+    expect(c.halted).toHaveLength(0)
+    expect(all(enter('CONT', enter('« → x « HALT x » » \'F\' STO 9 F')))).toEqual(['9'])
+  })
+  it('waits and reads keys', () => {
+    const c = enter('« 2 WAIT KEY » EVAL')
+    expect(c.waiting).toBe(2)
+    c.press('L:A')
+    settle(c)
+    expect(all(c)).toEqual(['"A"', '1'])
+  })
+  it('reports errors by number and keeps flags', () => {
+    expect(show('IFERR 1 0 / THEN ERRM END')).toBe('"Infinite Result"')
+    expect(show('59 CF 1 0 /')).toBe('9.99999999999E307')
+    expect(enter('31 CF 1 2 + LAST').message).toEqual(['LAST Error:', 'LAST Disabled'])
+    expect(show('RCLF 2 FIX STOF 2 3 /')).toBe('.666666666667')
+  })
+  it('keeps constants symbolic until asked for a number', () => {
+    expect(show('π 2 *')).toBe("'π*2'")
+    expect(show('π 2 * →NUM')).toBe('6.28318530718')
+    expect(show('35 CF 36 CF π')).toBe('3.14159265359')
   })
 })
 

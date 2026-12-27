@@ -1,4 +1,5 @@
 import { Calculator28, LEFT } from '../engine28/calculator'
+import { Digitize, HIGH, WIDE } from '../engine28/plot'
 import { registerServiceWorker } from '../shared/pwa'
 import { loadJSON, saveJSON } from '../shared/storage'
 import './rpl.css'
@@ -43,6 +44,10 @@ lcd.setAttribute('role', 'status')
 const notes = lcd.appendChild(el('div', 'notes'))
 const rows = [0, 1, 2, 3].map(() => lcd.appendChild(el('div', 'row')))
 const menu = lcd.appendChild(el('div', 'menu'))
+const graphics = el('canvas', 'graphics')
+graphics.width = WIDE
+graphics.height = HIGH
+lcd.insertBefore(graphics, menu)
 
 const rightKeys = el('div', 'keys28')
 const soft = ['INS', 'DEL', '▲', '▼', '◄', '►']
@@ -86,27 +91,95 @@ const reset = el('button', 'toggle', 'Reset')
 reset.type = 'button'
 reset.addEventListener('click', () => {
   if (!confirm('Reset the calculator, clearing its stack and variables?')) return
+  if (timer !== null) clearTimeout(timer)
+  timer = null
   calc = new Calculator28()
   update()
 })
 toolbar.append(back, reset)
 
+const tape = el('div', 'tape28')
+const strip = el('pre')
+strip.setAttribute('aria-label', 'Printer paper')
+const tear = el('button', 'toggle', 'Clear paper')
+tear.type = 'button'
+tear.addEventListener('click', () => {
+  calc.paper = []
+  update()
+})
+tape.append(strip, tear)
+
 const note = el('p', 'note')
 note.innerHTML =
   'You can type straight into the command line: letters, digits and delimiters, <kbd>Return</kbd> ENTER, <kbd>Delete</kbd> backspace, <kbd>Esc</kbd> ON, ' +
   '<kbd>&lt;&lt;</kbd> and <kbd>&gt;&gt;</kbd> for « », <kbd>-&gt;</kbd> for →. Command names work in either case, e.g. <kbd>2 SQRT</kbd>, <kbd>\'SIN(X)\' \'X\' DDX</kbd>.' +
-  '<br>Not built: plotting, unit conversion, FORM, the printer and halted programs.' +
+  '<br>Shift Q opens the command catalog, shift R the units and shift L the printer menu. Printing goes to the paper below.' +
   '<br>This is an independent reimplementation, written from scratch from the original’s published handbook. ' +
   'It contains no ROM, firmware or other code from the original maker, and is not a product of, or affiliated with, Hewlett-Packard.'
 
 const stage = el('div', 'stage')
 const column = el('div', 'main-col rpl-col')
-column.append(toolbar, body, note)
+column.append(toolbar, body, tape, note)
 stage.appendChild(column)
 document.getElementById('app')!.appendChild(stage)
 
 function row(label: string, value: string | Node[], leftAlign = false): { label: string; value: string | Node[]; left: boolean } {
   return { label, value, left: leftAlign }
+}
+
+/** The graphics screen, with the cross hair while digitizing. */
+function drawGraphics(): void {
+  const ctx = graphics.getContext('2d')
+  if (!ctx || !calc.pixels) return
+  ctx.clearRect(0, 0, WIDE, HIGH)
+  ctx.fillStyle = '#1b2216'
+  calc.pixels.forEach((on, i) => on && ctx.fillRect(i % WIDE, Math.floor(i / WIDE), 1, 1))
+  const app = calc.app
+  if (app instanceof Digitize) {
+    ctx.globalCompositeOperation = 'xor'
+    for (let d = -2; d <= 2; d++) {
+      ctx.fillRect(app.col + d, app.row, 1, 1)
+      if (d) ctx.fillRect(app.col, app.row + d, 1, 1)
+    }
+    ctx.globalCompositeOperation = 'source-over'
+  }
+}
+
+/** Text with a stretch between \u0001 and \u0002 shown in inverse, as FORM does. */
+function marked(text: string): Node[] {
+  return text.split(/[\u0001\u0002]/).map((part, i) => (i === 1 ? el('b', 'cursor', part) : document.createTextNode(part)))
+}
+
+let audio: AudioContext | null = null
+function beep([frequency, seconds]: [number, number]): void {
+  try {
+    audio ??= new AudioContext()
+    const tone = audio.createOscillator()
+    const volume = audio.createGain()
+    tone.type = 'square'
+    tone.frequency.value = frequency
+    volume.gain.value = 0.04
+    tone.connect(volume).connect(audio.destination)
+    tone.start()
+    tone.stop(audio.currentTime + seconds)
+  } catch {
+    /* no sound available */
+  }
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null
+/** Keeps a long or waiting program going, leaving the page free in between. */
+function carryOn(): void {
+  if (!calc.task) {
+    if (timer !== null) clearTimeout(timer)
+    timer = null
+    return
+  }
+  timer ??= setTimeout(() => {
+    timer = null
+    calc.resume()
+    update()
+  }, calc.waiting * 1000)
 }
 
 /** The command line with its cursor, scrolled so the cursor stays in view. */
@@ -141,11 +214,14 @@ function stackRows(count: number) {
 
 function update(): void {
   notes.replaceChildren(...calc.annunciators.map((a) => el('span', '', a)))
-  const lines = calc.line === null ? stackRows(4) : [...stackRows(3), commandRow()]
+  const special = calc.app?.rows?.(calc)
+  const lines = special ? special.map((t) => row('', marked(t), true)) : calc.line === null ? stackRows(4) : [...stackRows(3), commandRow()]
   if (calc.message) calc.message.slice(0, 2).forEach((m, i) => (lines[i] = row('', m, true)))
   for (const [n, text] of Object.entries(calc.shown)) {
     if (Number(n) >= 1 && Number(n) <= 4) lines[Number(n) - 1] = row('', text, true)
   }
+  lcd.classList.toggle('plotting', calc.pixels !== null && !calc.message)
+  drawGraphics()
   rows.forEach((r, i) => {
     const line = lines[i]!
     r.classList.toggle('left-text', line.left)
@@ -158,6 +234,13 @@ function update(): void {
   menu.replaceChildren(...Array.from({ length: 6 }, (_, i) => el('span', labels[i]?.kind === 'directory' ? 'directory' : '', labels[i]?.label ?? '')))
   rightKeys.querySelector('[data-key="shift"]')!.classList.toggle('armed', calc.shift)
   saveJSON(STORAGE_KEY, calc)
+  calc.beeps.splice(0).forEach(beep)
+  tape.hidden = !calc.paper.length
+  if (strip.textContent !== calc.paper.join('\n')) {
+    strip.textContent = calc.paper.join('\n')
+    strip.scrollTop = strip.scrollHeight
+  }
+  carryOn()
 }
 
 const OPERATORS: Record<string, string> = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div' }

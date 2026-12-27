@@ -18,6 +18,12 @@
 .lcd28 .menu span { background: #1b2216; color: #a9b49a; font-size: calc(10.5 * var(--u)); line-height: calc(16 * var(--u)); text-align: center; white-space: nowrap; overflow: hidden; }
 .lcd28 .menu span:empty { background: transparent; }
 .lcd28 .menu span.directory { border-top: calc(3 * var(--u)) solid #a9b49a; line-height: calc(13 * var(--u)); }
+.lcd28 .graphics { display: none; width: 100%; height: calc(1.18em * 4); image-rendering: pixelated; }
+.lcd28.plotting .row { display: none; }
+.lcd28.plotting .graphics { display: block; }
+.tape28 { max-width: 360px; margin: 14px auto 0; text-align: center; }
+.tape28 pre { max-height: 260px; overflow-y: auto; margin: 0 0 8px; padding: 12px; text-align: left; background: #f4f1e8; color: #222; border-radius: 3px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+.tape28[hidden] { display: none; }
 .keys28 { display: grid; grid-template-columns: repeat(30, 1fr); row-gap: calc(17 * var(--u)); margin-top: calc(20 * var(--u)); }
 .k { position: relative; grid-column: span 5; justify-self: center; width: calc(42 * var(--u)); height: calc(30 * var(--u)); padding: 0; border: 0; border-radius: calc(5 * var(--u)); color: #f4f2ea; background: linear-gradient(#4a4946, #2c2b29); font: 700 calc(13 * var(--u)) / 1 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: 0 calc(3 * var(--u)) 0 rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 .k.five { grid-column: span 6; width: calc(50 * var(--u)); }

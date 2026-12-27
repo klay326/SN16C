@@ -1,36 +1,51 @@
 // HP-28S-style engine, written from the HP-28S Owner's Manual: an unlimited stack of objects, a
 // command line, programs, variables in directories and soft-key menus.
 
-import { call, names, num, SyntaxFault, type Node } from './algebra'
-import { algebraic, apply1, apply2, badType, BOTH, checked, COMMANDS, fail, Fault, gamma, ONE } from './commands'
-import { ArrayFault } from './matrix'
-import { defaultModes, format, real, type Modes, type Obj } from './objects'
+import { call, names, num, type Node } from './algebra'
+import { algebraic, apply1, apply2, badType, BOTH, COMMANDS, fail, gamma, ONE } from './commands'
+import { defaultModes, format, isDirectory, real, type Directory, type Modes, type Obj } from './objects'
 import { parseLine, type Words } from './parse'
 import { MENUS, type Entry } from './menus'
+import { CONSTANT_VALUES, ERROR_NUMBERS, getFlag, MAXR, putFlag } from './modes'
+import { Abort, FLOW, isError, run, runProgram, STRUCTURE, type Run } from './run'
 import './system'
+import './arrays'
+import './dist'
+import './symbolic'
+import './form'
+import './units'
+import './printer'
+import { Digitize, HIGH, WIDE } from './plot'
+import { commandCatalog, unitCatalog } from './browse'
+import { print } from './printer'
 
-export { gamma }
-export interface Directory { [name: string]: Obj | Directory }
-
-export const isDirectory = (v: Obj | Directory | undefined): v is Directory => v !== undefined && typeof (v as { t?: unknown }).t !== 'string'
+export { gamma, isDirectory }
+export type { Directory }
 
 const ALIASES: Record<string, string> = {
   '×': '*', '÷': '/', '−': '-', SQRT: '√', '->ARRY': '→ARRY', 'ARRY->': 'ARRY→', '->LIST': '→LIST', 'LIST->': 'LIST→', '->STR': '→STR', 'STR->': 'STR→',
   '->HMS': '→HMS', 'HMS->': 'HMS→', 'D->R': 'D→R', 'R->D': 'R→D', 'R->C': 'R→C', 'C->R': 'C→R', 'R->P': 'R→P', 'P->R': 'P→R',
-  'R->B': 'R→B', 'B->R': 'B→R', '->NUM': '→NUM', '<=': '≤', '>=': '≥', '<>': '≠', DDX: '∂', INTEGRATE: '∫', PI: 'π', SUM: 'Σ+', '->': '→',
+  'R->B': 'R→B', 'B->R': 'B→R', '->NUM': '→NUM', '->LCD': '→LCD', 'LCD->': 'LCD→', '<=': '≤', '>=': '≥', '<>': '≠', DDX: '∂', INTEGRATE: '∫', PI: 'π', SUM: 'Σ+', '->': '→',
 }
 
-const CONSTANTS: Record<string, () => Obj> = {
-  π: () => real(3.14159265359),
-  e: () => real(2.71828182846),
-  i: () => ({ t: 'cplx', re: 0, im: 1 }),
-}
-
-/** Words that only mean something as part of a program structure. */
-const STRUCTURE = ['IF', 'IFERR', 'THEN', 'ELSE', 'END', 'START', 'FOR', 'NEXT', 'STEP', 'DO', 'UNTIL', 'WHILE', 'REPEAT', '→']
-
+/** Steps run before handing control back to the screen. */
+const SLICE = 20_000
+/** The most steps allowed where a program cannot be interrupted (inside the solver and the like). */
 const LIMIT = 200_000
-const DEPTH = 100
+
+export interface Task { gen: Run; locals: Record<string, Obj>[]; next?: Obj | null }
+
+/** A screen that takes over the display and keys: the catalogs, FORM and plots. */
+export interface App {
+  labels(c: Calculator28): string[]
+  menuKey(c: Calculator28, index: number, shift: boolean): void
+  /** A key other than a menu key or ON. */
+  key?(c: Calculator28, key: string, shift: boolean): void
+  /** ON: leaving the screen. */
+  close?(c: Calculator28): void
+  /** The text rows, or nothing when the screen is graphics. */
+  rows?(c: Calculator28): string[]
+}
 
 export class Calculator28 {
   stack: Obj[] = []
@@ -42,6 +57,21 @@ export class Calculator28 {
   seed = 1
   lastArgs: Obj[] = []
   private undoStack: Obj[] | null = null
+  lastError = { number: 0, message: '' }
+  /** Above zero while evaluating for a number, so constants give their values. */
+  numeric = 0
+
+  task: Task | null = null
+  halted: Task[] = []
+  /** Seconds the running program asked to WAIT. */
+  waiting = 0
+  keys: string[] = []
+  app: App | null = null
+  /** The graphics screen, 137 dots by 32, when something has drawn on it. */
+  pixels: Uint8Array | null = null
+  paper: string[] = []
+  printBuffer = ''
+  beeps: [number, number][] = []
 
   // The command line.
   line: string | null = null
@@ -61,10 +91,10 @@ export class Calculator28 {
   shown: Record<number, string> = {}
   custom: Obj[] = []
 
-  private locals: Record<string, Obj>[] = []
+  locals: Record<string, Obj>[] = []
   private taken: Obj[] = []
   private steps = 0
-  private depth = 0
+  depth = 0
 
   // The stack.
 
@@ -124,12 +154,29 @@ export class Calculator28 {
   }
 
   flag(n: number): boolean {
-    return n === 60 ? this.radians : this.flags[n] ?? false
+    return getFlag(this, n)
   }
 
   setFlag(n: number, on: boolean): void {
-    if (n === 60) this.radians = on
-    else this.flags[n] = on
+    putFlag(this, n, on)
+  }
+
+  /** A symbolic constant as it evaluates now: itself, or its value. */
+  constant(name: string): Obj | null {
+    if (name !== 'i' && !(name in CONSTANT_VALUES)) return null
+    if (this.flag(35) && this.flag(36) && !this.numeric) return { t: 'name', v: name, quoted: true }
+    return name === 'i' ? { t: 'cplx', re: 0, im: 1 } : real(CONSTANT_VALUES[name]!)
+  }
+
+  noteError(error: Error): void {
+    this.lastError = { number: ERROR_NUMBERS[error.message] ?? 0, message: error.message }
+  }
+
+  enterDirectory(name: string, found: Directory): void {
+    for (let depth = this.path.length; depth >= 0; depth--) {
+      const base = this.path.slice(0, depth)
+      if (this.directory(base)[name] === found) return void (this.path = [...base, name])
+    }
   }
 
   format(o: Obj): string {
@@ -164,7 +211,8 @@ export class Calculator28 {
     for (let i = this.locals.length - 1; i >= 0; i--) {
       if (Object.prototype.hasOwnProperty.call(this.locals[i], name)) return void (this.locals[i]![name] = value)
     }
-    if (COMMANDS[name] || STRUCTURE.includes(name) || name === '__proto__') fail('Name Conflict')
+    // PPAR is both a command and the variable it keeps.
+    if ((COMMANDS[name] && name !== 'PPAR') || STRUCTURE.includes(name) || name === '__proto__') fail('Name Conflict')
     const d = this.directory()
     if (isDirectory(d[name])) fail('Directory Exists')
     // New variables go to the front of the USER menu.
@@ -190,38 +238,13 @@ export class Calculator28 {
 
   // Evaluation.
 
-  /** What an unquoted name does. */
-  private evaluateName(name: string): void {
-    const local = this.local(name)
-    if (local) return this.push(local)
-    const found = this.lookup(name)
-    if (found === undefined) {
-      const constant = CONSTANTS[name]
-      return this.push(constant ? constant() : { t: 'name', v: name, quoted: true })
-    }
-    if (isDirectory(found)) {
-      // Naming a directory makes it current.
-      for (let depth = this.path.length; depth >= 0; depth--) {
-        const base = this.path.slice(0, depth)
-        if (this.directory(base)[name] === found) return void (this.path = [...base, name])
-      }
-      return
-    }
-    if (found.t === 'prog') return this.runProgram(found.v)
-    if (found.t === 'name') return this.evaluate(found)
-    this.push(found)
-  }
-
   /** EVAL. */
   evaluate(o: Obj): void {
-    if (o.t === 'name') return this.evaluateName(o.v)
-    if (o.t === 'prog') return this.runProgram(o.v)
-    if (o.t === 'alg') return this.push(this.settle(this.reduce(o.v, 0)))
-    if (o.t === 'cmd') return this.command(o.v)
     this.push(o)
+    this.command('EVAL')
   }
 
-  private settle(node: Node): Obj {
+  settle(node: Node): Obj {
     return 'n' in node ? real(node.n) : 'v' in node ? { t: 'name', v: node.v, quoted: true } : algebraic(node)
   }
 
@@ -234,8 +257,8 @@ export class Calculator28 {
       const local = this.local(node.v)
       const value = local ?? this.lookup(node.v)
       if (value === undefined) {
-        const constant = node.v === 'π' ? 3.14159265359 : node.v === 'e' ? 2.71828182846 : null
-        return constant === null ? node : num(constant)
+        const constant = this.constant(node.v)
+        return constant?.t === 'real' ? num(constant.v) : node
       }
       if (isDirectory(value)) return badType()
       if (value.t === 'real') return num(value.v)
@@ -268,10 +291,11 @@ export class Calculator28 {
     return result?.t === 'alg' ? result.v : fail('Non-Real Result')
   }
 
-  /** The value of a function of one unknown, for the root finder and the integrator. */
+  /** The value of a function of one unknown, for the root finder, the integrator and plots. */
   sample(o: Obj, unknown: string, x: number): number {
     this.locals.push({ [unknown]: real(x) })
     const height = this.stack.length
+    this.numeric++
     try {
       if (o.t === 'prog') this.runProgram(o.v)
       else if (o.t === 'alg' || o.t === 'name') {
@@ -291,6 +315,7 @@ export class Calculator28 {
       else return badType()
       return this.result(height)
     } finally {
+      this.numeric--
       this.locals.pop()
     }
   }
@@ -301,153 +326,82 @@ export class Calculator28 {
   }
 
   runProgram(items: Obj[]): void {
-    if (++this.depth > DEPTH) fail('Recursion Too Deep')
-    const height = this.locals.length
+    this.drain(runProgram(this, items))
+  }
+
+  /** Runs to the end at once, where there is no way to pause. */
+  drain(gen: Run): void {
+    for (const step of gen) {
+      if (step.halt) fail('HALT Not Allowed')
+      if (++this.steps > LIMIT) fail('Program Too Long')
+    }
+  }
+
+  /** Starts something that may take a while, pause or halt. */
+  launch(gen: Run): void {
+    this.depth = 0
+    this.task = { gen, locals: this.locals }
+    this.advance()
+  }
+
+  private advance(): void {
+    const task = this.task!
+    this.locals = task.locals
+    for (let i = 0; i < SLICE; i++) {
+      const next = task.gen.next()
+      if (next.done) return this.finish()
+      if (next.value.halt) {
+        task.locals = this.locals
+        this.halted.push(task)
+        return this.finish()
+      }
+      if (next.value.wait !== undefined) {
+        this.waiting = next.value.wait
+        return
+      }
+    }
+  }
+
+  private finish(): void {
+    this.task = null
+    this.waiting = 0
+    this.keys = []
+    this.locals = this.halted[this.halted.length - 1]?.locals ?? []
+  }
+
+  /** Carries on with a program that is still running. */
+  resume(): void {
+    if (!this.task) return
+    this.waiting = 0
+    this.steps = 0
+    this.guard(() => this.advance())
+  }
+
+  /** SST: runs one step of the last halted program. */
+  singleStep(): void {
+    const task = this.halted[this.halted.length - 1]
+    if (!task) return
+    const outer = this.locals
+    this.locals = task.locals
+    const step = (): Obj | null | undefined => {
+      // Skip the pauses that are not steps of the program.
+      for (;;) {
+        const next = task.gen.next()
+        if (next.done) return undefined
+        if (next.value.step) return next.value.step
+      }
+    }
     try {
-      this.run(items, 0, items.length)
+      const current = task.next ?? step()
+      if (current) this.message = [`SST: ${this.format(current)}`.slice(0, 23)]
+      task.next = current === undefined ? undefined : step()
+      if (task.next === undefined) this.halted.splice(this.halted.indexOf(task), 1)
+    } catch (error) {
+      this.halted.splice(this.halted.indexOf(task), 1)
+      throw error
     } finally {
-      this.depth--
-      this.locals.length = height
-    }
-  }
-
-  /** The index of the word that closes (or divides) the structure open at `from`. */
-  private find(items: Obj[], from: number, stops: string[]): number {
-    let nested = 0
-    for (let i = from; i < items.length; i++) {
-      const o = items[i]!
-      if (o.t !== 'cmd') continue
-      if (nested === 0 && stops.includes(o.v)) return i
-      if (['IF', 'IFERR', 'START', 'FOR', 'DO', 'WHILE'].includes(o.v)) nested++
-      else if (nested > 0 && ['END', 'NEXT', 'STEP'].includes(o.v)) nested--
-    }
-    return fail('Syntax Error')
-  }
-
-  private test(): boolean {
-    const o = this.pop()
-    return o.t === 'real' ? o.v !== 0 : badType()
-  }
-
-  private tick(): void {
-    if (++this.steps > LIMIT) fail('Program Too Long')
-  }
-
-  private run(items: Obj[], from: number, to: number): void {
-    let i = from
-    while (i < to) {
-      this.tick()
-      const o = items[i]!
-      if (o.t === 'name') {
-        if (o.quoted) this.push(o)
-        else this.evaluateName(o.v)
-        i++
-        continue
-      }
-      if (o.t !== 'cmd') {
-        this.push(o)
-        i++
-        continue
-      }
-      switch (o.v) {
-        case 'IF': case 'IFERR': {
-          const then = this.find(items, i + 1, ['THEN'])
-          const split = this.find(items, then + 1, ['ELSE', 'END'])
-          const end = items[split]!.t === 'cmd' && (items[split] as { v: string }).v === 'ELSE' ? this.find(items, split + 1, ['END']) : split
-          let yes: boolean
-          if (o.v === 'IF') {
-            this.run(items, i + 1, then)
-            yes = this.test()
-          } else {
-            // IFERR runs the THEN part when the test part ends in an error.
-            const locals = this.locals.length
-            yes = false
-            try {
-              this.run(items, i + 1, then)
-            } catch (error) {
-              if (!(error instanceof Fault || error instanceof ArrayFault || error instanceof SyntaxFault)) throw error
-              this.locals.length = locals
-              yes = true
-            }
-          }
-          if (yes) this.run(items, then + 1, split)
-          else if (split !== end) this.run(items, split + 1, end)
-          i = end + 1
-          break
-        }
-        case 'START': case 'FOR': {
-          const [first, last] = this.take(2) as [Obj, Obj]
-          if (first.t !== 'real' || last.t !== 'real') return badType()
-          let body = i + 1
-          let counter: string | null = null
-          if (o.v === 'FOR') {
-            const v = items[body]
-            if (v?.t !== 'name') return fail('Syntax Error')
-            counter = v.v
-            body++
-          }
-          const end = this.find(items, body, ['NEXT', 'STEP'])
-          const stepping = (items[end] as { v: string }).v === 'STEP'
-          let value = first.v
-          for (;;) {
-            this.tick()
-            if (counter) this.locals.push({ [counter]: real(value) })
-            this.run(items, body, end)
-            if (counter) this.locals.pop()
-            const by = stepping ? this.number() : 1
-            value = checked(value + by)
-            if (by >= 0 ? value > last.v : value < last.v) break
-          }
-          i = end + 1
-          break
-        }
-        case 'DO': {
-          const until = this.find(items, i + 1, ['UNTIL'])
-          const end = this.find(items, until + 1, ['END'])
-          do {
-            this.tick()
-            this.run(items, i + 1, until)
-            this.run(items, until + 1, end)
-          } while (!this.test())
-          i = end + 1
-          break
-        }
-        case 'WHILE': {
-          const repeat = this.find(items, i + 1, ['REPEAT'])
-          const end = this.find(items, repeat + 1, ['END'])
-          for (;;) {
-            this.tick()
-            this.run(items, i + 1, repeat)
-            if (!this.test()) break
-            this.run(items, repeat + 1, end)
-          }
-          i = end + 1
-          break
-        }
-        case '→': {
-          // Local variables: names, then the program or expression that uses them.
-          const locals: string[] = []
-          let j = i + 1
-          for (; j < to; j++) {
-            const v = items[j]!
-            if (v.t !== 'name' || v.quoted) break
-            locals.push(v.v)
-          }
-          const body = items[j]
-          if (!locals.length || (body?.t !== 'prog' && body?.t !== 'alg')) return fail('Syntax Error')
-          const values = this.take(locals.length)
-          this.locals.push(Object.fromEntries(locals.map((n, k) => [n, values[k]!])))
-          if (body.t === 'prog') this.run(body.v, 0, body.v.length)
-          else this.evaluate(body)
-          this.locals.pop()
-          i = j + 1
-          break
-        }
-        default:
-          if (STRUCTURE.includes(o.v)) return fail('Syntax Error')
-          this.command(o.v)
-          i++
-      }
+      task.locals = this.locals
+      this.locals = outer
     }
   }
 
@@ -455,15 +409,23 @@ export class Calculator28 {
   command(name: string): void {
     const command = COMMANDS[name]
     if (!command) return fail('Undefined Name')
+    if (FLOW[name]) return command(this)
     const outer = this.taken
     const before = this.stack.slice()
     this.taken = []
     try {
       command(this)
-      if (name !== 'LAST' && this.taken.length) this.lastArgs = this.taken.slice(-3)
+      if (name !== 'LAST' && this.taken.length && this.flag(31)) this.lastArgs = this.taken.slice(-3)
     } catch (error) {
-      if (error instanceof Fault || error instanceof ArrayFault) {
-        this.stack = before
+      if (isError(error)) {
+        // With its flag clear, an exception gives the largest number instead of stopping.
+        const soft = error.message === 'Overflow' ? [58, 63] : error.message === 'Infinite Result' ? [59, 64] : null
+        if (soft && !this.flag(soft[0]!)) {
+          this.setFlag(soft[1]!, true)
+          this.stack.push(real(MAXR))
+          return
+        }
+        if (this.flag(31)) this.stack = before
         throw Object.assign(error, { command: (error as { command?: string }).command ?? name })
       }
       throw error
@@ -472,9 +434,9 @@ export class Calculator28 {
     }
   }
 
-  /** Executes parsed command-line objects, as ENTER does. */
+  /** Executes parsed command-line objects at once. */
   execute(objects: Obj[]): void {
-    this.run(objects, 0, objects.length)
+    this.drain(run(this, objects, 0, objects.length))
   }
 
   // Parsing.
@@ -522,24 +484,26 @@ export class Calculator28 {
     this.write(`${before && !/[\s«{[]$/.test(before) ? ' ' : ''}${word} `)
   }
 
-  private enterLine(): boolean {
-    if (this.line === null) return true
-    const text = this.line
-    // A line that will not parse stays put to be fixed.
-    const objects = this.parse(text)
-    this.history = [text, ...this.history].slice(0, 4)
-    this.clearLine()
-    const editing = this.editing
-    this.editing = null
-    if (editing && objects.length === 1) {
-      if ('name' in editing) {
-        this.store(editing.name, objects[0]!)
-        return true
+  /** Takes in the command line, then runs `then`. `now` runs it all without pausing. */
+  private enterLine(then: Obj[] = [], now = false): void {
+    let objects = then
+    if (this.line !== null) {
+      const text = this.line
+      // A line that will not parse stays put to be fixed.
+      const parsed = this.parse(text)
+      if (!this.flag(29)) this.history = [text, ...this.history].slice(0, 4)
+      this.clearLine()
+      const editing = this.editing
+      this.editing = null
+      if (editing && parsed.length === 1 && 'name' in editing) this.store(editing.name, parsed[0]!)
+      else {
+        if (editing && parsed.length === 1) this.pop()
+        objects = [...parsed, ...then]
       }
-      this.pop()
     }
-    this.execute(objects)
-    return true
+    if (!objects.length) return
+    if (now) this.execute(objects)
+    else this.launch(run(this, objects, 0, objects.length))
   }
 
   private clearLine(): void {
@@ -557,31 +521,37 @@ export class Calculator28 {
   // Keys.
 
   /** Runs a user action, showing any error. */
-  private attempt(work: () => void): void {
+  attempt(work: () => void): void {
     this.steps = 0
     this.depth = 0
+    this.guard(work)
+  }
+
+  private guard(work: () => void): void {
     try {
       work()
     } catch (error) {
-      this.locals = []
       this.taken = []
-      if (!(error instanceof Fault || error instanceof ArrayFault || error instanceof SyntaxFault)) {
-        if (!(error instanceof RangeError)) throw error
-        this.message = ['Recursion Too Deep']
-        return
-      }
+      this.numeric = 0
+      this.finish()
+      if (error instanceof Abort) return
+      if (error instanceof RangeError) return void (this.message = ['Recursion Too Deep'])
+      if (!isError(error)) throw error
+      this.noteError(error)
       const name = (error as { command?: string }).command
       this.message = name ? [`${name} Error:`, error.message] : [error.message]
+      if (!this.flag(51)) this.beeps.push([1400, 0.075])
     }
     if (!this.path.every((_, i) => isDirectory(this.directory(this.path.slice(0, i))[this.path[i]!]))) this.path = []
   }
 
   private snapshotForUndo(): void {
-    this.undoStack = this.stack.slice()
+    this.undoStack = this.flag(30) ? null : this.stack.slice()
   }
 
   undo(): void {
-    if (this.undoStack) this.stack = this.undoStack.slice()
+    if (this.flag(30)) this.message = ['UNDO Disabled']
+    else if (this.undoStack) this.stack = this.undoStack.slice()
   }
 
   /** A key that names a command: run it, or write it, depending on the entry mode. */
@@ -592,10 +562,11 @@ export class Calculator28 {
     }
     this.attempt(() => {
       this.snapshotForUndo()
-      // In a name entry a command takes the finished name.
-      this.enterLine()
       if (STRUCTURE.includes(name)) return fail('Syntax Error')
-      this.command(name)
+      const typed = this.line
+      // In a name entry a command takes the finished name.
+      this.enterLine([{ t: 'cmd', v: name }])
+      if (this.flag(32) && !this.task) this.trace(typed, name)
     })
   }
 
@@ -607,13 +578,13 @@ export class Calculator28 {
     if (this.algebraicMode) return this.write(name)
     this.attempt(() => {
       this.snapshotForUndo()
-      this.enterLine()
-      this.evaluateName(name)
+      this.enterLine([{ t: 'name', v: name, quoted: false }])
     })
   }
 
   /** The six labels under the display. */
   labels(): Entry[] {
+    if (this.app) return this.app.labels(this).map((label) => ({ label }))
     const all = this.entries()
     if (!all.length) return []
     const pages = Math.ceil(all.length / 6)
@@ -628,7 +599,7 @@ export class Calculator28 {
     }
     if (this.menu === 'CUSTOM') return this.custom.map((o) => ({ label: o.t === 'name' || o.t === 'cmd' ? o.v : this.format(o), object: o }))
     if (this.menu === 'SOLVR') return this.solverEntries()
-    return (MENUS[this.menu] ?? []).map((name) => ({ label: name, command: name }))
+    return (MENUS[this.menu] ?? []).map((name) => ({ label: name.replace(/^(UNDO|LAST)M$/, '$1'), command: name }))
   }
 
   private solverEntries(): Entry[] {
@@ -641,7 +612,7 @@ export class Calculator28 {
       for (const name of list) {
         const value = this.lookup(name)
         if (value && !isDirectory(value) && (value.t === 'alg' || value.t === 'prog')) visit(value, depth + 1)
-        else if (!free.includes(name) && !CONSTANTS[name]) free.push(name)
+        else if (!free.includes(name) && !(name in CONSTANT_VALUES)) free.push(name)
       }
     }
     visit(eq, 0)
@@ -652,9 +623,11 @@ export class Calculator28 {
 
   /** A menu key; with shift, the SOLVR menu solves for its variable. */
   menuKey(index: number): void {
+    if (this.task) return
     this.message = null
     const shift = this.shift
     this.shift = false
+    if (this.app) return this.attempt(() => this.app!.menuKey(this, index, shift))
     const entry = this.labels()[index]
     if (!entry) {
       // With no menu showing, the top row moves the cursor.
@@ -667,10 +640,7 @@ export class Calculator28 {
       if (o.t === 'cmd') return this.useCommand(o.v, ONE.includes(o.v) || BOTH.includes(o.v))
       if (o.t === 'name') {
         if (this.alpha) return this.writeWord(o.v)
-        return this.attempt(() => {
-          this.enterLine()
-          this.evaluateName(o.v)
-        })
+        return this.attempt(() => this.enterLine([{ t: 'name', v: o.v, quoted: false }]))
       }
       return this.write(this.format(o))
     }
@@ -678,13 +648,15 @@ export class Calculator28 {
     const command = entry.command!
     if (STRUCTURE.includes(command)) return this.writeWord(command)
     this.useCommand(command, ONE.includes(command) || BOTH.includes(command) || command === '∫' || command === '∂')
+    // Plots made from the menu can be explored with the cursor.
+    if ((command === 'DRAW' || command === 'DRWΣ') && this.pixels && !this.task && !this.message) this.openApp(new Digitize())
   }
 
   private solverKey(name: string, solve: boolean): void {
     this.attempt(() => {
       this.snapshotForUndo()
       const typed = this.line !== null
-      this.enterLine()
+      this.enterLine([], true)
       const current = this.lookup(name)
       if (solve) {
         const guess = current && !isDirectory(current) ? current : real(1)
@@ -736,6 +708,42 @@ export class Calculator28 {
     this.cursorKeys = false
   }
 
+  openApp(app: App): void {
+    this.app = app
+  }
+
+  /** PRLCD: the stack as the screen shows it. */
+  printScreen(): void {
+    const pixels = this.pixels
+    if (pixels) {
+      const dot = (x: number, y: number) => (x < WIDE && y < HIGH ? pixels[y * WIDE + x]! : 0)
+      for (let y = 0; y < HIGH; y += 4) {
+        let line = ''
+        for (let x = 0; x < WIDE; x += 6) {
+          // Six dots wide is three braille cells.
+          for (let h = 0; h < 6; h += 2) {
+            const bits = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]].reduce((s, [dx, dy], i) => s | (dot(x + h + dx!, y + dy!) << i), 0)
+            line += String.fromCharCode(0x2800 + bits)
+          }
+        }
+        this.paper.push(line)
+      }
+      return
+    }
+    for (let level = 4; level >= 1; level--) {
+      const o = this.stack[this.stack.length - level]
+      print(this, `${level}: ${o ? this.format(o) : ''}`.slice(0, 24))
+    }
+  }
+
+  /** Trace printing: what was typed, the key pressed and the result. */
+  private trace(typed: string | null, name: string): void {
+    if (typed) this.paper.push(typed)
+    this.paper.push(name)
+    const top = this.stack[this.stack.length - 1]
+    if (top) this.paper.push(this.format(top))
+  }
+
   openMenu(name: string): void {
     this.shift = false
     this.message = null
@@ -744,8 +752,24 @@ export class Calculator28 {
 
   /** Every key except the six menu keys. */
   press(key: string): void {
+    if (this.task) {
+      if (key === 'on') return this.finish()
+      if (this.keys.length < 15) this.keys.push(keyName(key))
+      return
+    }
     this.message = null
     this.shown = {}
+    if (key !== 'shift' && !this.app) this.pixels = null
+    if (this.app && key !== 'shift') {
+      const shifted = this.shift
+      this.shift = false
+      if (key === 'on') {
+        const app = this.app
+        this.app = null
+        return void app.close?.(this)
+      }
+      return this.app.key?.(this, key, shifted)
+    }
     if (key === 'shift') {
       this.shift = !this.shift
       return
@@ -825,7 +849,8 @@ export class Calculator28 {
       case '8': return void this.undo()
       case '9': return this.attempt(() => {
         this.snapshotForUndo()
-        this.enterLine()
+        this.enterLine([], true)
+        if (!this.flag(31)) fail('LAST Disabled')
         this.push(...this.lastArgs)
       })
       case '4': return this.useCommand('PURGE', false)
@@ -843,6 +868,7 @@ export class Calculator28 {
   }
 
   private recallLine(): void {
+    if (this.flag(29)) return void (this.message = ['Command Stack Disabled'])
     const at = this.line === null ? -1 : this.history.indexOf(this.line)
     const next = this.history[(at + 1) % Math.max(1, this.history.length)]
     if (next === undefined) return
@@ -881,6 +907,8 @@ export class Calculator28 {
       if (spec.menu) return this.showMenu(spec.menu)
       if (spec.shifted === 'NEWLINE') return this.write(' ')
       if (spec.shifted === 'MENUS') return
+      if (spec.shifted === 'CATALOG') return this.openApp(commandCatalog())
+      if (spec.shifted === 'UNITS') return this.openApp(unitCatalog())
       if (spec.shifted) {
         if (/^[<>≠≤≥]$/.test(spec.shifted)) return this.writeSymbol(spec.shifted, spec.shifted)
         return this.write(spec.shifted)
@@ -897,6 +925,9 @@ export class Calculator28 {
 
   /** A character from the computer keyboard. */
   type(text: string): void {
+    // A running program and the special screens take characters as keys.
+    if (this.task) return void (this.keys.length < 15 && this.keys.push(text.toUpperCase()))
+    if (this.app) return void this.app.key?.(this, text === '+' ? 'add' : `L:${text.toUpperCase()}`, false)
     this.message = null
     this.shown = {}
     this.shift = false
@@ -906,12 +937,12 @@ export class Calculator28 {
   // Display.
 
   get annunciators(): string[] {
-    return [this.shift ? '■ SHIFT' : '', this.alpha ? 'α' : '', this.radians ? '(2π)' : '', this.line !== null && !this.insertMode ? 'REPL' : '', this.path.length ? `{ ${this.path.join(' ')} }` : ''].filter(Boolean)
+    return [this.task ? '((•))' : '', this.halted.length ? '○' : '', this.shift ? '■ SHIFT' : '', this.alpha ? 'α' : '', this.radians ? '(2π)' : '', this.line !== null && !this.insertMode ? 'REPL' : '', this.path.length ? `{ ${this.path.join(' ')} }` : ''].filter(Boolean)
   }
 
   toJSON() {
-    const { stack, home, path, modes, radians, flags, seed, menu, page, custom, history } = this
-    return { stack, home, path, modes, radians, flags, seed, menu, page, custom, history }
+    const { stack, home, path, modes, radians, flags, seed, menu, page, custom, history, paper } = this
+    return { stack, home, path, modes, radians, flags, seed, menu, page, custom, history, paper: paper.slice(-500) }
   }
 
   static restore(raw: unknown): Calculator28 {
@@ -924,7 +955,9 @@ export class Calculator28 {
     if (!c.path.every((_, i) => isDirectory(c.directory(c.path.slice(0, i))[c.path[i]!]))) c.path = []
     Object.assign(c.modes, s.modes)
     c.radians = s.radians === true
-    if (Array.isArray(s.flags)) c.flags = s.flags.map(Boolean)
+    // Unset flags keep their defaults, so holes and nulls stay holes.
+    if (Array.isArray(s.flags)) s.flags.forEach((f, i) => { if (typeof f === 'boolean') c.flags[i] = f })
+    if (Array.isArray(s.paper)) c.paper = s.paper.filter((x): x is string => typeof x === 'string')
     if (typeof s.seed === 'number' && s.seed >= 1) c.seed = s.seed
     if (typeof s.menu === 'string') c.menu = s.menu
     if (typeof s.page === 'number') c.page = s.page
@@ -936,13 +969,22 @@ export class Calculator28 {
 
 export { apply1, apply2 }
 
+/** What KEY returns for a key pressed while a program runs. */
+function keyName(key: string): string {
+  if (key.startsWith('L:')) return key.slice(2) === 'space' ? 'SPACE' : key.slice(2) === 'alpha' ? 'α' : key.slice(2).toUpperCase()
+  const digit = /^d(\d)$/.exec(key)?.[1]
+  if (digit) return digit
+  const names: Record<string, string> = { enter: 'ENTER', add: '+', sub: '-', mul: '*', div: '/', back: 'BACKSPACE', point: '.', comma: ',', quote: "'", cursor: 'CURSOR' }
+  return names[key] ?? key.toUpperCase()
+}
+
 export interface LeftKey { label: string; menu?: string; shifted?: string }
 
 /** The left-hand keyboard, row by row: what each key writes and what shift does. */
 export const LEFT: Record<string, LeftKey> = {
   A: { label: 'A', menu: 'ARRAY' }, B: { label: 'B', menu: 'BINARY' }, C: { label: 'C', menu: 'COMPLEX' }, D: { label: 'D', menu: 'STRING' }, E: { label: 'E', menu: 'LIST' }, F: { label: 'F', menu: 'REAL' },
-  G: { label: 'G', menu: 'STACK' }, H: { label: 'H', menu: 'STORE' }, I: { label: 'I', menu: 'MEMORY' }, J: { label: 'J', menu: 'ALGEBRA' }, K: { label: 'K', menu: 'STAT' }, L: { label: 'L' },
-  M: { label: 'M', menu: 'CONTRL' }, N: { label: 'N', menu: 'BRANCH' }, O: { label: 'O', menu: 'TEST' }, P: { label: 'P' }, Q: { label: 'Q' }, R: { label: 'R' },
+  G: { label: 'G', menu: 'STACK' }, H: { label: 'H', menu: 'STORE' }, I: { label: 'I', menu: 'MEMORY' }, J: { label: 'J', menu: 'ALGEBRA' }, K: { label: 'K', menu: 'STAT' }, L: { label: 'L', menu: 'PRINT' },
+  M: { label: 'M', menu: 'CONTRL' }, N: { label: 'N', menu: 'BRANCH' }, O: { label: 'O', menu: 'TEST' }, P: { label: 'P' }, Q: { label: 'Q', shifted: 'CATALOG' }, R: { label: 'R', shifted: 'UNITS' },
   S: { label: 'S', shifted: '≤' }, T: { label: 'T', shifted: '≥' }, U: { label: 'U', shifted: '→' }, V: { label: 'V', shifted: 'Σ' }, W: { label: 'W', shifted: '°' }, X: { label: 'X', shifted: 'µ' },
   Y: { label: 'Y', shifted: '<' }, Z: { label: 'Z', shifted: '>' }, '#': { label: '#', shifted: '"' }, '(': { label: '(', shifted: ')' }, '[': { label: '[', shifted: ']' }, '{': { label: '{', shifted: '}' },
   space: { label: 'SPACE', shifted: 'NEWLINE' }, '«': { label: '«', shifted: '»' }, '=': { label: '=', shifted: '≠' }, lc: { label: 'LC', shifted: '?' }, alpha: { label: 'α', shifted: 'MENUS' },

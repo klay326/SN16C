@@ -7,7 +7,7 @@ export type Obj =
   | { t: 'cplx'; re: number; im: number }
   | { t: 'bin'; v: string }
   | { t: 'str'; v: string }
-  | { t: 'arr'; v: number[] | number[][] }
+  | { t: 'arr'; v: number[] | number[][]; im?: number[] | number[][] }
   | { t: 'list'; v: Obj[] }
   | { t: 'name'; v: string; quoted: boolean }
   | { t: 'prog'; v: Obj[] }
@@ -25,6 +25,10 @@ export interface Modes {
 export const defaultModes = (): Modes => ({ format: 'STD', digits: 0, comma: false, base: 'DEC', wordSize: 64 })
 
 export const real = (v: number): Obj => ({ t: 'real', v })
+
+export interface Directory { [name: string]: Obj | Directory }
+
+export const isDirectory = (v: Obj | Directory | undefined): v is Directory => v !== undefined && typeof (v as { t?: unknown }).t !== 'string'
 
 export function formatNumber(x: number, modes: Modes): string {
   const point = modes.comma ? ',' : '.'
@@ -70,8 +74,9 @@ export function format(o: Obj, modes: Modes): string {
     }
     case 'str': return `"${o.v}"`
     case 'arr': {
-      const row = (r: number[]) => `[ ${r.map(num).join(' ')} ]`
-      return Array.isArray(o.v[0]) ? `[${(o.v as number[][]).map(row).join(' ')}]` : row(o.v as number[])
+      const entry = (x: number, y: number | undefined) => (y === undefined ? num(x) : `(${num(x)}${between}${num(y)})`)
+      const row = (r: number[], i: number[] | undefined) => `[ ${r.map((x, k) => entry(x, i?.[k])).join(' ')} ]`
+      return Array.isArray(o.v[0]) ? `[${(o.v as number[][]).map((r, k) => row(r, (o.im as number[][] | undefined)?.[k])).join(' ')}]` : row(o.v as number[], o.im as number[] | undefined)
     }
     case 'list': return `{ ${o.v.map((x) => format(x, modes)).join(' ')} }`
     case 'name': return o.quoted ? `'${o.v}'` : o.v

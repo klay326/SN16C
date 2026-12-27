@@ -24,7 +24,9 @@ Add every remaining HP RPN and RPL calculator to the web site, one page per mode
 - [x] 5h. 92: `web/src/engine92/` (TVM, schedules, NPV/IRR, bonds; no notes).
 - [x] 5i. 32S done: web/src/engine32 (words + menus), p32. Desktops 91/92/97 and 19C also done.
 - [x] 5j. 32SII done: web/src/engine32sii (extends engine32: equations, fractions, units), p32sii.
-- [x] 7. 28S (RPL) done: web/src/engine28/ (objects, algebra, parse, commands, system, matrix, menus, calculator), p28. Not built: PLOT, UNITS, FORM, printer, HALT/CONT.
+- [x] 7. 28S (RPL) core done: web/src/engine28/, p28.
+- [x] 8. 28S missing features done: run.ts (interpreter), modes.ts, arrays/cmatrix, symbolic.ts, form.ts, units.ts, browse.ts, printer.ts, plot.ts.
+  Left out: SYSEVAL (needs the original ROM), catalog USE screen.
 - [ ] 5k. 42S, 12C Platinum, business models still to do. 33s/35s: no manual on literature.hpcalc.org.
 
 ## Test command

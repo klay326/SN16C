@@ -1,15 +1,13 @@
 // Commands that reach beyond the stack: variables, directories, programs, the solver and statistics.
 
 import { badType, checked, COMMANDS, fail, type Command } from './commands'
-import { isDirectory, type Calculator28, type Directory } from './calculator'
+import type { Calculator28 } from './calculator'
 import { matrix } from './matrix'
-import { real, type Obj } from './objects'
+import { isDirectory, real, type Directory, type Obj } from './objects'
 
 const define = (name: string, command: Command) => (COMMANDS[name] = command)
 const quoted = (v: string): Obj => ({ t: 'name', v, quoted: true })
 
-define('EVAL', (c) => c.evaluate(c.pop()))
-define('→NUM', (c) => c.evaluate(c.pop()))
 define('STO', (c) => {
   const [value, name] = c.take(2) as [Obj, Obj]
   if (name.t !== 'name') return badType()
@@ -70,33 +68,48 @@ define('CRDIR', (c) => {
 define('VARS', (c) => c.push({ t: 'list', v: Object.keys(c.directory()).map(quoted) }))
 define('CLUSR', (c) => c.replaceDirectory({}))
 
-define('LAST', (c) => c.push(...c.lastArgs))
-define('ABORT', () => fail('Aborted'))
-define('WAIT', (c) => void c.number())
-define('KEY', (c) => c.push(real(0)))
-define('BEEP', (c) => void c.take(2))
-define('CLLCD', (c) => void (c.shown = {}))
+define('LAST', (c) => {
+  if (!c.flag(31)) return fail('LAST Disabled')
+  c.push(...c.lastArgs)
+})
+define('KEY', (c) => {
+  const key = c.keys.shift()
+  if (key === undefined) c.push(real(0))
+  else c.push({ t: 'str', v: key }, real(1))
+})
+define('BEEP', (c) => {
+  const [f, d] = c.take(2) as [Obj, Obj]
+  if (f.t !== 'real' || d.t !== 'real') return badType()
+  if (!c.flag(51)) c.beeps.push([Math.min(4400, Math.abs(f.v)), Math.min(5, Math.abs(d.v))])
+})
+define('CLLCD', (c) => {
+  c.shown = {}
+  c.pixels = null
+})
 define('CLMF', (c) => void (c.message = null))
 define('DISP', (c) => {
   const line = c.integer()
   const o = c.pop()
   c.shown[line] = o.t === 'str' ? o.v : c.format(o)
 })
-define('CONT', () => fail('No Halted Program'))
-define('CONVERT', () => fail('Units Not Built'))
-define('STOF', (c) => void c.pop())
-define('RCLF', (c) => c.push(c.binary(BigInt(Array.from({ length: 64 }, (_, i) => (c.flag(i + 1) ? '1' : '0')).reverse().reduce((s, b) => s + b, '0b')))))
-define('ERRN', (c) => c.push(c.binary(0n)))
-define('ERRM', (c) => c.push({ t: 'str', v: '' }))
-define('IFT', (c) => {
-  const [test, action] = c.take(2) as [Obj, Obj]
-  if (test.t !== 'real') return badType()
-  if (test.v !== 0) c.evaluate(action)
+define('STOF', (c) => {
+  const o = c.pop()
+  if (o.t !== 'bin') return badType()
+  const bits = BigInt(o.v)
+  for (let n = 1; n <= 64; n++) c.setFlag(n, ((bits >> BigInt(n - 1)) & 1n) === 1n)
 })
-define('IFTE', (c) => {
-  const [test, yes, no] = c.take(3) as [Obj, Obj, Obj]
-  if (test.t !== 'real') return badType()
-  c.evaluate(test.v !== 0 ? yes : no)
+define('RCLF', (c) => {
+  let bits = 0n
+  for (let n = 1; n <= 64; n++) if (c.flag(n)) bits |= 1n << BigInt(n - 1)
+  c.push({ t: 'bin', v: bits.toString() })
+})
+define('ERRN', (c) => c.push(c.binary(BigInt(c.lastError.number))))
+define('ERRM', (c) => c.push({ t: 'str', v: c.lastError.message }))
+// The recovery settings in the MODE menu. Flags 29 and 30 hold the two that have no flag of their own.
+for (const [name, n] of [['CMD', 29], ['UNDOM', 30], ['LASTM', 31], ['ML', 45]] as const) define(name, (c) => {
+  c.setFlag(n, !c.flag(n))
+  const on = n === 29 || n === 30 ? !c.flag(n) : c.flag(n)
+  c.message = [`${name.replace(/M$/, '')} ${on ? 'enabled' : 'disabled'}`]
 })
 
 // The solver.
