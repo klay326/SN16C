@@ -504,6 +504,10 @@ export class Calculator12C {
   }
 
   /** A financial key computes its register if a value was just stored, and otherwise stores X. */
+  protected periods(n: number): number {
+    return n - Math.floor(n) < 0.005 ? Math.floor(n) : Math.ceil(n)
+  }
+
   private financial(key: Key12, stored: boolean): boolean {
     if (this.entry || !stored) {
       this.endEntry()
@@ -521,7 +525,7 @@ export class Calculator12C {
     }
     result = round10(result)
     // Periods are rounded up to a whole number, or down if the fraction is under 0.005.
-    if (target === 'n') result = result - Math.floor(result) < 0.005 ? Math.floor(result) : Math.ceil(result)
+    if (target === 'n') result = this.periods(result)
     if (!this.setX(result)) return false
     this.setRegister(key, this.x)
     this.finStored = true
@@ -648,7 +652,8 @@ export class Calculator12C {
         this.x = 0; this.y = 0; this.z = 0; this.t = 0
         this.liftEnabled = false
         break
-      case 'rollDown': // CLEAR PRGM in run mode: nothing to clear
+      case 'rollDown': // CLEAR PRGM in run mode: back to line 00, keeping the program
+        this.pc = 0
         break
       case 'swap': // CLEAR FIN
         this.n = 0; this.i = 0; this.pv = 0; this.pmt = 0; this.fv = 0
