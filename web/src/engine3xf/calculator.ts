@@ -15,6 +15,11 @@ class Core extends Calculator12C {
   protected override periods(n: number): number {
     return n > 0.995 && n < 1 ? 1 : n
   }
+
+  /** 37E PRICE: the selling price from the cost in X and a markup, as a percent of price, in Y. */
+  price(): void {
+    this.binary((markup, cost) => (markup === 100 ? null : cost / (1 - markup / 100)))
+  }
 }
 
 /** The 12C keys that do one thing: [shift, key]. */
@@ -94,6 +99,8 @@ export class CalculatorF {
     }
     const shift = this.prefix
     this.prefix = null
+    // PRICE has no 12C counterpart.
+    if (shift === 'f' && key === 'pctT' && this.model === '37E') return (core as Core).price()
     // f and a digit sets the number of decimals.
     const send: Send | undefined =
       shift === 'f' && /^d\d$/.test(key) ? ['f', key as Key12]

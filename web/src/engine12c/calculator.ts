@@ -244,7 +244,7 @@ export class Calculator12C {
     return true
   }
 
-  private binary(f: (a: number, b: number) => number | null): boolean {
+  protected binary(f: (a: number, b: number) => number | null): boolean {
     this.endEntry()
     const r = f(this.y, this.x)
     if (r === null || overflows(r)) {

@@ -18,6 +18,10 @@ function run(c: CalculatorF, script: string): CalculatorF {
 const at = (model: Model, script: string) => run(new CalculatorF(model), script)
 
 describe('37E', () => {
+  it('finds a selling price from cost and markup on price', () => {
+    expect(at('37E', '25 ENTER 75 f %T').displayText).toBe('100.00')
+  })
+
   it('prices a snowmobile', () => {
     expect(at('37E', '3 f n 10 f i 80 CHS PMT PV').displayText).toBe('2479.30')
   })
