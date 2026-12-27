@@ -179,7 +179,7 @@ export class Calculator29 extends Calculator25 {
     return at <= 29 ? at : null
   }
 
-  private run29(step: Key25[]): void {
+  protected run29(step: Key25[]): void {
     const [a, b, c] = step as Step
     if (a === 'sto') {
       this.entry = null
@@ -292,11 +292,15 @@ export class Calculator29 extends Calculator25 {
     this.lift = true
   }
 
+  protected codeOf(key: Key25 | Key29): string {
+    return CODES[key as Key25 | 'gsb']
+  }
+
   override get display(): { mantissa: string; exponent: string; blinking: boolean } {
     if (!this.programMode) return super.display
     const at = String(this.pc).padStart(2, '0')
     const step = this.pc === 0 ? null : (this.program as Step[])[this.pc - 1]!
-    const codes = step ? step.map((k) => CODES[k as Key25 | 'gsb']).join(' ') : ''
+    const codes = step ? step.map((k) => this.codeOf(k)).join(' ') : ''
     return { mantissa: codes ? `${at}  ${codes}` : at, exponent: '', blinking: false }
   }
 

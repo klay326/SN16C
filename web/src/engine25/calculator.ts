@@ -21,7 +21,8 @@ const digitOf = (k: Key25): number | null => (k.length === 2 && k[0] === 'd' ? N
 const ARITHMETIC: readonly Key25[] = ['add', 'sub', 'mul', 'div']
 
 /** Keys are coded by row and position; digits by their value. */
-export const CODES: Record<Key25 | 'gsb', string> = {
+export const CODES: Record<Key25 | 'gsb' | 'prx', string> = {
+  prx: '65',
   sst: '11', bst: '12', gsb: '12', gto: '13', f: '14', g: '15', swap: '21', rdn: '22', sto: '23', rcl: '24', splus: '25',
   enter: '31', chs: '32', eex: '33', clx: '34', sub: '41', add: '51', mul: '61', div: '71', dot: '73', rs: '74',
   d0: '00', d1: '01', d2: '02', d3: '03', d4: '04', d5: '05', d6: '06', d7: '07', d8: '08', d9: '09',
