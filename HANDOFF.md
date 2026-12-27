@@ -21,7 +21,8 @@ Add every remaining HP RPN and RPL calculator to the web site, one page per mode
 - [x] 5e. 19C: `web/src/engine19/` (29C plus paper tape).
 - [x] 5f. 97: `web/src/engine97/` maps its keys onto the 67 engine, plus tape.
 - [x] 5g. 91: `web/src/engine91/` maps onto the 34C engine; tape in `classic/tape.ts`.
-- [ ] 5h. 92 (desktop business: TVM, printer) NEXT.; desktops 91, 92, 97; 19C.
+- [x] 5h. 92: `web/src/engine92/` (TVM, schedules, NPV/IRR, bonds; no notes).
+- [ ] 5i. 32S (then 32SII, 33s, 35s, 42S) NEXT.; desktops 91, 92, 97; 19C.
 - [ ] 6. 32S-42S, 12C Platinum and business models; RPL last.
 
 ## Test command

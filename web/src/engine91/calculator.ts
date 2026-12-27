@@ -87,7 +87,7 @@ export class Calculator91 extends Calculator34 {
     if (this.printMode === 'all' && !['enter', 'chs', 'sto', 'clx'].includes(key)) this.jot(this.x, '***')
   }
 
-  private number(v: number): string {
+  protected number(v: number): string {
     const kept = this.x
     const entry = this.entry
     this.x = v
@@ -98,7 +98,7 @@ export class Calculator91 extends Calculator34 {
     return text
   }
 
-  private jot(v: number, name: string): void {
+  protected jot(v: number, name: string): void {
     this.paper = [...this.paper, `${this.number(v).padStart(16)}  ${name}`].slice(-LENGTH)
   }
 
