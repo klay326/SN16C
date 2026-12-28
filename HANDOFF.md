@@ -27,7 +27,9 @@ Add every remaining HP RPN and RPL calculator to the web site, one page per mode
 - [x] 7. 28S (RPL) core done: web/src/engine28/, p28.
 - [x] 8. 28S missing features done: run.ts (interpreter), modes.ts, arrays/cmatrix, symbolic.ts, form.ts, units.ts, browse.ts, printer.ts, plot.ts.
   Left out: SYSEVAL (needs the original ROM), catalog USE screen.
-- [ ] 5k. 42S, 12C Platinum, business models still to do. 33s/35s: no manual on literature.hpcalc.org.
+- [x] 9. 42S done: web/src/engine42/ (calculator, functions, matrices, program, menus), p42, /42s/.
+  Left out: matrix-wide complex editing extras, ASSIGN of programs, some PGM.FCN options. Next: step 10.
+- [ ] 10. 17BII, 19BII (manuals exist), then 28C, 48, 49, 50g. No manual found: 12C Platinum, 33s, 35s.
 
 ## Test command
 ```

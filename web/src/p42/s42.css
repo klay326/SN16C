@@ -1,0 +1,28 @@
+@import '../p28/rpl.css';
+
+.s42-col { max-width: 420px; margin: 0 auto; }
+.s42 { background: #2b2a28; border-radius: 16px; padding: 14px 14px 18px; box-shadow: 0 10px 30px #0008; }
+.badge42 { display: flex; justify-content: space-between; align-items: baseline; color: #e8e4da; margin: 0 4px 8px; font: 700 18px/1 Georgia, serif; }
+.badge42 small { font: 600 10px/1 system-ui, sans-serif; letter-spacing: 0.08em; }
+.lcd42 { background: #a9b39a; color: #1b2216; border: 6px solid #151515; border-radius: 6px; padding: 4px 8px 6px; margin-bottom: 12px; container-type: inline-size; }
+.lcd42 .notes { display: flex; gap: 10px; min-height: 14px; font: 600 10px/14px system-ui, sans-serif; }
+.lcd42 .row { font: 600 7.2cqw/1.3 ui-monospace, Menlo, Consolas, monospace; min-height: 1.3em; white-space: pre; overflow: hidden; }
+.lcd42 .row.menu { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; font-size: 4.6cqw; line-height: 1.9; }
+.lcd42 .row.menu span { background: #1b2216; color: #a9b39a; text-align: center; overflow: hidden; }
+.lcd42 .graphics { display: none; width: 100%; image-rendering: pixelated; aspect-ratio: 131 / 16; }
+.lcd42.plotting .row { display: none; }
+.lcd42.plotting .graphics { display: block; }
+.keys42 { display: grid; grid-template-columns: repeat(30, 1fr); column-gap: 0; row-gap: 6px; }
+.keys42 .cell { display: flex; flex-direction: column; padding: 0 3px; min-width: 0; }
+.keys42 .six { grid-column: span 5; }
+.keys42 .five { grid-column: span 6; }
+.keys42 .wide { grid-column: span 10; }
+.keys42 i { font: 700 9px/13px system-ui, sans-serif; font-style: normal; color: #f0a128; text-align: center; white-space: nowrap; }
+.keys42 .k { height: 36px; border: 0; border-radius: 5px; background: #47433e; color: #fff; font: 700 14px system-ui, sans-serif; box-shadow: 0 3px 0 #111; cursor: pointer; touch-action: manipulation; }
+.keys42 .k.num { background: #e6e2d8; color: #1c1c1c; }
+.keys42 .k.orange { background: #f0a128; }
+.keys42 .k.orange.armed { outline: 2px solid #fff; }
+.keys42 .k:active { transform: translateY(2px); box-shadow: 0 1px 0 #111; }
+.tape42 { max-width: 360px; margin: 14px auto 0; text-align: center; }
+.tape42[hidden] { display: none; }
+.tape42 pre { max-height: 260px; overflow-y: auto; margin: 0 0 8px; padding: 12px; text-align: left; background: #f4f1e8; color: #222; border-radius: 3px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
