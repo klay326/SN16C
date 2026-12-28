@@ -29,7 +29,9 @@ Add every remaining HP RPN and RPL calculator to the web site, one page per mode
   Left out: SYSEVAL (needs the original ROM), catalog USE screen.
 - [x] 9. 42S done: web/src/engine42/ (calculator, functions, matrices, program, menus), p42, /42s/.
   Left out: matrix-wide complex editing extras, ASSIGN of programs, some PGM.FCN options. Next: step 10.
-- [ ] 10. 17BII, 19BII (manuals exist), then 28C, 48, 49, 50g. No manual found: 12C Platinum, 33s, 35s.
+- [x] 10. 17BII and 19BII done: web/src/engine17/ (calculator, solver), p17, /17bii/, /19bii/.
+  Left out: ALG mode, appointments, graphs, printed amortization table, ACRS. Next: step 11.
+- [ ] 11. 28C, 48, 49, 50g. No manual found: 12C Platinum, 33s, 35s.
 
 ## Test command
 ```
