@@ -264,6 +264,7 @@ for (const [op, jump] of [['KEYG', 'GTO'], ['KEYX', 'XEQ']] as const) {
     c.prompt = { command: `${op}2`, op: `${op}2`, kind: 'label', digits: '', ind: false, stack: false, name: null, extra: String(n) }
   }, { param: 'digits', immediate: true })
   define(`${op}2`, (c, arg, extra) => {
+    if (!arg) return err('Invalid Data')
     const k = Number(extra) - 1
     c.keyMenu[k] = { op: jump, label: arg }
     c.menuLabels[k] = 'name' in arg ? arg.name : String('n' in arg ? arg.n : '')
@@ -294,4 +295,4 @@ define('DEL', (c, arg) => {
 define('PRP', (c) => c.program.forEach((line, k) => c.paper.push(`${String(k + 1).padStart(2, '0')} ${listing(line)}`.slice(0, 24))))
 
 // A number keyed into a program.
-define('#', (c, _, extra) => c.push(num(c.parseNumber(extra!))))
+define('#', (c, _, extra) => c.push(num(c.parseNumber(extra ?? err('Invalid Data')))))

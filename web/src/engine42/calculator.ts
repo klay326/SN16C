@@ -188,6 +188,7 @@ export class Calculator42 {
   // ----- entry
 
   parseNumber(text: string): number {
+    if (this.modes.base !== 10 && !/^[0-9A-F]+$/.test(text)) return err('Invalid Data')
     if (this.modes.base !== 10) {
       return Number(BigInt.asIntN(36, [...text].reduce((v, d) => v * BigInt(this.modes.base) + BigInt(parseInt(d, 16)), 0n)))
     }
@@ -202,12 +203,15 @@ export class Calculator42 {
   }
 
   private digit(d: string): void {
+    // Only the digits of the current base.
+    if (parseInt(d, 16) >= this.modes.base) return
     if (this.entry === null) {
       if (this.lift && !this.programming && !this.editor) this.push(this.x)
       this.entry = ''
     }
     const next = this.entry + d
     if (next.replace(/[-.]|E.*$/g, '').length > (this.modes.base === 10 ? 12 : 36)) return
+    if (this.modes.base === 10 && !Number.isFinite(this.parseNumber(next))) return
     this.entry = next
     this.show()
   }
@@ -226,12 +230,20 @@ export class Calculator42 {
   private typeKey(key: 'dot' | 'eex' | 'chs'): boolean {
     if (key === 'chs') {
       if (this.entry === null) return false
+      if (this.modes.base !== 10) {
+        this.finishEntry()
+        return false
+      }
       const [m, e] = this.entry.split('E')
       const flip = (s: string) => (s.startsWith('-') ? s.slice(1) : `-${s}`)
-      this.entry = e === undefined ? flip(m!) : `${m}E${flip(e)}`
+      const next = e === undefined ? flip(m!) : `${m}E${flip(e)}`
+      if (!Number.isFinite(this.parseNumber(next))) return true
+      this.entry = next
       this.show()
       return true
     }
+    // Points and exponents belong to decimal numbers.
+    if (this.modes.base !== 10) return true
     if (key === 'eex') {
       if (this.entry === null) this.digit('1')
       if (!this.entry!.includes('E')) this.entry += 'E'
@@ -361,7 +373,7 @@ export class Calculator42 {
       case 'SOLVER': return this.programCatalog((name) => this.pickSolver(name))
       case '∫f(x)': return this.programCatalog((name) => this.pickIntegrand(name))
       case 'PGM': return this.programCatalog((name) => this.command('XEQ', { name }))
-      case 'FCN': return Object.keys(FUNCTIONS).sort().map((n) => ({ label: n, run: () => this.select(n) }))
+      case 'FCN': return Object.keys(FUNCTIONS).filter((n) => !['#', '"', 'KEYG2', 'KEYX2'].includes(n)).sort().map((n) => ({ label: n, run: () => this.select(n) }))
       case 'REAL': case 'CPX': case 'MAT': {
         const want = menu.name === 'REAL' ? 'real' : menu.name === 'CPX' ? 'cplx' : 'arr'
         return this.variableNames((v) => v.t === want).map((n) => ({ label: n, run: () => this.command('RCL', { name: n }) }))
